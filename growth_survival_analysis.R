@@ -1,0 +1,1 @@
+## Analyzing the effect of competition index on growth and survival across patterns ##
