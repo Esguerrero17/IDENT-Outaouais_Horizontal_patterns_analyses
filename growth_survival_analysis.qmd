@@ -14,6 +14,9 @@ In this workflow I'm analyzing the effect of competition index on growth and sur
 ## Libraries
 
 ```{r}
+#| echo: true
+#| message: false
+#| warning: false
 library(readxl)
 library(openxlsx)
 library(dplyr)
@@ -30,11 +33,12 @@ library(compInd)
 
 ## Required data
 
-Here, we used the master database from IDENT_Outaouais until 2025, including measurements over the last five years. We filter to get only the data from experiment 3b: horizontal heterogeneity experiment.
+Here, we used the master database from IDENT_Outaouais until 2025 (fulldata_2025.xlsx), including measurements over the last five years. We filter to get only the data from experiment 3b: horizontal heterogeneity experiment.
 
 ```{r}
-#| echo: false
-#| 
+#| echo: true
+#| message: false
+#| warning: false
 full_data <- read_xlsx("fulldata_2025.xlsx")
 full_data$experiment <- as.factor(full_data$experiment)
 exp3b <- filter(full_data, experiment=="3b")
@@ -45,7 +49,7 @@ exp3b <- filter(full_data, experiment=="3b")
 We choosed basal area (m²) and stem biomass (kg) as an indicators of individual growth. We excluded all border trees prior analysis. Here we kept dead trees since they also represent an effect of the competition index on tree growth.
 
 ```{r}
-#| echo: false
+#| echo: true
 
 #exp3b=filter(exp3b,!quality==6) ## excluding dead trees
 exp3b <- filter(exp3b,interior_tree=="yes") ## excluding border trees
@@ -57,7 +61,7 @@ exp3b$G <- (pi*(exp3b$diameter/1000)^2)/4
 Here, we used D²H\*WD from tobner et al. 2016 to calculate stem biomass, using species' wood density values from the IDENT trait database by Tobner et al., 2020.
 
 ```{r}
-#| echo: false
+#| echo: true
 
 species <- levels(as.factor(exp3b$species))
 WD <- data.frame(species,WD=c(623,530,381,610)) 
@@ -72,7 +76,7 @@ exp3b$SB <- (((exp3b$diameter/1000)^2)*(exp3b$height/100)*exp3b$WD)
 We choosed the number of neighbors in a 50 cm radius as a competition index. To calculate it, we used the X-Y coordinates of each individual by pattern.
 
 ```{r}
-#| echo: false
+#| echo: true
 
 ind_coord <- read_xlsx("patterns_coordinates.xlsx")
 
@@ -102,18 +106,110 @@ exp3b <- exp3b %>% left_join(neigh50_patterns)
 To calculate the competition effect on tree growth, we used individual stem biomass as measured in 2025 in the random and complex pattern. we excluded the regular pattern since competition is the same for every within this pattern.
 
 ```{r}
-#| echo: false
+#| echo: true
 
 exp3b_2025 <- filter(exp3b, year=="2025") 
 exp3b_2025 <- filter(exp3b_2025, !pattern=="Reg")
 
 ```
 
-Competition effect by patterns but without separating species
+Competition effect by patterns but without separating species. Under low competition, growth is considerable higher in the complex pattern, same under high competition. Random pattern seems to perform better in medium competition.
 
 ```{r}
-#| echo: false
+#| echo: true
 
 ggplot(exp3b_2025, aes(x=neigh_50, y=SB, colour = pattern))+
-  geom_point()
+  geom_point( size=2.5, )+
+  labs(y="stem biomass (kg)",x="N. of neighbors (50 cm)")+
+  guides(colour = guide_legend(title = "Pattern"))+
+  theme_light(base_size = 10) +
+  theme(title = element_text(size=14,face = "bold"),strip.text = element_text(size = 10, face = "bold"),
+        axis.title = element_text(size = 11, face = "bold"),
+        legend.title = element_text(size = 12, face = "bold"))
+
+```
+
+Let see the effect by species and pattern. It's important to clarify that here we're using monocultures and mixtures data together.
+
+```{r}
+#| echo: true
+
+ggplot(exp3b_2025, aes(x=neigh_50, y=SB, colour = pattern))+
+  geom_point( size=2.5)+
+  facet_wrap(~ fct_relevel(species, c("LALA", "QURU", "ACSA", "PIGL")), scales="free_y",nrow = 2)+
+  labs(y="stem biomass (kg)",x="N. of neighbors (50 cm)")+
+  guides(colour = guide_legend(title = "Pattern"))+
+  theme_light(base_size = 10) +
+  theme(title = element_text(size=14,face = "bold"),strip.text = element_text(size = 10, face = "bold"),
+        axis.title = element_text(size = 11, face = "bold"),
+        legend.title = element_text(size = 12, face = "bold"))
+```
+
+The trend seems to similar, but we should separate monocultures and mixtures. Let's plot only the monocultures.
+
+#### Monocultures
+
+```{r}
+#| echo: true
+
+ggplot(filter(exp3b_2025, composition=="Mono"), aes(x=neigh_50, y=SB, colour = pattern))+
+  geom_point( size=2.5)+
+  facet_wrap(~ fct_relevel(species, c("LALA", "QURU", "ACSA", "PIGL")), scales="free_y",nrow = 2)+
+  labs(y="stem biomass (kg)",x="N. of neighbors (50 cm)")+
+  guides(colour = guide_legend(title = "Pattern"))+
+  theme_light(base_size = 10) +
+  theme(title = element_text(size=14,face = "bold"),strip.text = element_text(size = 10, face = "bold"),
+        axis.title = element_text(size = 11, face = "bold"),
+        legend.title = element_text(size = 12, face = "bold"))
+```
+
+#### *Mixtures*
+
+```{r}
+#| echo: true
+
+ggplot(filter(exp3b_2025, !composition=="Mono"), aes(x=neigh_50, y=SB, colour = pattern))+
+  geom_point( size=2.5)+
+  facet_wrap(~ fct_relevel(species, c("LALA", "QURU", "ACSA", "PIGL")), scales="free_y",nrow = 2)+
+  labs(y="stem biomass (kg)",x="N. of neighbors (50 cm)")+
+  guides(colour = guide_legend(title = "Pattern"))+
+  theme_light(base_size = 10) +
+  theme(title = element_text(size=14,face = "bold"),strip.text = element_text(size = 10, face = "bold"),
+        axis.title = element_text(size = 11, face = "bold"),
+        legend.title = element_text(size = 12, face = "bold"))
+```
+
+The differences are not clear, since we're using individuals growing in all mixtures. Let's compare the growth of each species mixture by mixture.
+
+#### *Larix laricina - Quercus rubra*
+
+```{r}
+#| echo: true
+
+ggplot(filter(exp3b_2025, pool_sp=="LALA/QURU"), aes(x=neigh_50, y=SB, colour = pattern))+
+  geom_point( size=1.5)+
+  facet_wrap(~ fct_relevel(species, c("LALA", "QURU")), scales="free_y",nrow = 1)+
+  labs(y="stem biomass (kg)",x="N. of neighbors (50 cm)")+
+  guides(colour = guide_legend(title = "Pattern"))+
+  theme_light(base_size = 10) +
+  theme(title = element_text(size=14,face = "bold"),strip.text = element_text(size = 10, face = "bold"),
+        axis.title = element_text(size = 11, face = "bold"),
+        legend.title = element_text(size = 12, face = "bold"))
+
+```
+
+#### *Larix laricina - Picea glauca*
+
+```{r}
+#| echo: true
+
+ggplot(filter(exp3b_2025, pool_sp=="PIGL/LALA"), aes(x=neigh_50, y=SB, colour = pattern))+
+  geom_point( size=1.5)+
+  facet_wrap(~ fct_relevel(species, c("LALA", "PIGL")), scales="free_y",nrow = 1)+
+  labs(y="stem biomass (kg)",x="N. of neighbors (50 cm)")+
+  guides(colour = guide_legend(title = "Pattern"))+
+  theme_light(base_size = 10) +
+  theme(title = element_text(size=14,face = "bold"),strip.text = element_text(size = 10, face = "bold"),
+        axis.title = element_text(size = 11, face = "bold"),
+        legend.title = element_text(size = 12, face = "bold"))
 ```
