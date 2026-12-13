@@ -63,6 +63,10 @@ exp3b <- exp3b %>% left_join(neigh50_patterns)
 
 ##---- competition effect on growth - 2025 ---- 
 
-exp3b_2025 <- filter(exp3b, year=="2025")
+exp3b_2025 <- filter(exp3b, year=="2025") 
+exp3b_2025 
 
+## splitting data by patterns but without species
+ggplot(exp3b_2025, aes(x=neigh_50, y=SB, colour = pattern))+
+  geom_point()
 
