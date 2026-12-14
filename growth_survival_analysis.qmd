@@ -22,6 +22,8 @@ library(openxlsx)
 library(dplyr)
 library(tidyr)
 library(ggplot2)
+library(ggpubr)
+library(patchwork)
 library(forcats)
 require(factoextra)
 library(RColorBrewer)
@@ -111,13 +113,6 @@ To calculate the competition effect on tree growth, we used individual stem biom
 exp3b_2025 <- filter(exp3b, year=="2025") 
 exp3b_2025 <- filter(exp3b_2025, !pattern=="Reg")
 
-```
-
-Competition effect by patterns but without separating species. Under low competition, growth is considerable higher in the complex pattern, same under high competition. Random pattern seems to perform better in medium competition.
-
-```{r}
-#| echo: true
-
 ggplot(exp3b_2025, aes(x=neigh_50, y=SB, colour = pattern))+
   geom_point( size=2.5, )+
   labs(y="stem biomass (kg)",x="N. of neighbors (50 cm)")+
@@ -129,23 +124,7 @@ ggplot(exp3b_2025, aes(x=neigh_50, y=SB, colour = pattern))+
 
 ```
 
-Let see the effect by species and pattern. It's important to clarify that here we're using monocultures and mixtures data together.
-
-```{r}
-#| echo: true
-
-ggplot(exp3b_2025, aes(x=neigh_50, y=SB, colour = pattern))+
-  geom_point( size=2.5)+
-  facet_wrap(~ fct_relevel(species, c("LALA", "QURU", "ACSA", "PIGL")), scales="free_y",nrow = 2)+
-  labs(y="stem biomass (kg)",x="N. of neighbors (50 cm)")+
-  guides(colour = guide_legend(title = "Pattern"))+
-  theme_light(base_size = 10) +
-  theme(title = element_text(size=14,face = "bold"),strip.text = element_text(size = 10, face = "bold"),
-        axis.title = element_text(size = 11, face = "bold"),
-        legend.title = element_text(size = 12, face = "bold"))
-```
-
-The trend seems to similar, but we should separate monocultures and mixtures. Let's plot only the monocultures.
+It's important to clarify that here we're using monocultures and mixtures data together. Let separate them and show effects by species.
 
 #### Monocultures
 
@@ -179,37 +158,194 @@ ggplot(filter(exp3b_2025, !composition=="Mono"), aes(x=neigh_50, y=SB, colour = 
         legend.title = element_text(size = 12, face = "bold"))
 ```
 
-The differences are not clear, since we're using individuals growing in all mixtures. Let's compare the growth of each species mixture by mixture.
+The differences are not clear, since we're using individuals growing in all mixtures. Let's compare the growth of each species by species richness and pattern.
 
-#### *Larix laricina - Quercus rubra*
+#### *Larix laricina*
 
 ```{r}
 #| echo: true
+#| message: false
 
-ggplot(filter(exp3b_2025, pool_sp=="LALA/QURU"), aes(x=neigh_50, y=SB, colour = pattern))+
-  geom_point( size=1.5)+
-  facet_wrap(~ fct_relevel(species, c("LALA", "QURU")), scales="free_y",nrow = 1)+
+lala_2025 <- filter(exp3b_2025, species=="LALA")
+
+ggplot(lala_2025, aes(x=neigh_50, y=SB))+
+  geom_point( colour = "blue",size=1.5)+
+  geom_smooth(method = "lm")+
+  facet_grid(cols=vars(pattern),rows=vars(fct_relevel(composition, c("Mono", "2 Species", "4 Species"))))+
   labs(y="stem biomass (kg)",x="N. of neighbors (50 cm)")+
-  guides(colour = guide_legend(title = "Pattern"))+
   theme_light(base_size = 10) +
-  theme(title = element_text(size=14,face = "bold"),strip.text = element_text(size = 10, face = "bold"),
+  theme(title = element_text(size=14,face = "italic"),strip.text = element_text(size = 12, face = "bold"),
+        axis.title = element_text(size = 11, face = "bold"),
+        legend.title = element_text(size = 12, face = "bold"))
+```
+
+#### *Quercus rubra*
+
+```{r}
+#| echo: true
+#| message: false
+quru_2025 <- filter(exp3b_2025, species=="QURU")
+
+ggplot(quru_2025, aes(x=neigh_50, y=SB))+
+  geom_point( colour = "blue",size=1.5)+
+  geom_smooth(method = "lm")+
+  facet_grid(rows=vars(pattern),cols=vars(fct_relevel(composition, c("Mono", "2 Species", "4 Species"))))+
+  labs(y="stem biomass (kg)",x="N. of neighbors (50 cm)")+
+  theme_light(base_size = 10) +
+  theme(title = element_text(size=14,face = "italic"),strip.text = element_text(size = 12, face = "bold"),
+        axis.title = element_text(size = 11, face = "bold"),
+        legend.title = element_text(size = 12, face = "bold"))
+```
+
+#### *Picea glauca*
+
+```{r}
+#| echo: true
+#| message: false
+  pigl_2025 <- filter(exp3b_2025, species=="PIGL")
+
+ggplot(pigl_2025, aes(x=neigh_50, y=SB))+
+  geom_point( colour = "blue",size=1.5)+
+  geom_smooth(method = "lm")+
+  facet_grid(cols=vars(pattern),rows=vars(fct_relevel(composition, c("Mono", "2 Species", "4 Species"))))+
+  labs(y="stem biomass (kg)",x="N. of neighbors (50 cm)")+
+  theme_light(base_size = 10) +
+  theme(title = element_text(size=14,face = "italic"),strip.text = element_text(size = 12, face = "bold"),
+        axis.title = element_text(size = 11, face = "bold"),
+        legend.title = element_text(size = 12, face = "bold"))
+```
+
+#### *Acer saccharum*
+
+```{r}
+#| echo: true
+#| message: false
+
+acsa_2025 <- filter(exp3b_2025, species=="ACSA")
+
+ggplot(acsa_2025, aes(x=neigh_50, y=SB))+
+  geom_point( colour = "blue",size=1.5)+
+  geom_smooth(method = "lm")+
+  facet_grid(cols=vars(pattern),rows=vars(fct_relevel(composition, c("Mono", "2 Species", "4 Species"))))+
+  labs(y="stem biomass (kg)",x="N. of neighbors (50 cm)")+
+  theme_light(base_size = 10) +
+  theme(title = element_text(size=14,face = "italic"),strip.text = element_text(size = 12, face = "bold"),
         axis.title = element_text(size = 11, face = "bold"),
         legend.title = element_text(size = 12, face = "bold"))
 
 ```
 
+Now let's compare the growth of each species by mixture and pattern.
+
+```{r}
+#| message: false
+#| include: false
+
+compgrowth <- function(data,mixture){
+  
+  data.i <- filter(data,pool_sp==mixture)
+  sp <- levels(factor(data.i$species))
+  sp_color <- c("LALA"="#ADD062","PIGL"="#3DB866","ACSA"="#FF9B70","QURU"="#F15589")
+  
+  
+  if (length(sp)==2){
+    
+  data.x <- filter(data, pool_sp==sp[1])
+  data.y <- filter(data, pool_sp==sp[2])
+  
+  data.j <- rbind(data.i, data.x, data.y)
+  
+  plot.x <- ggplot(data= data.j, aes(x=neigh_50, y=SB, colour=species))+
+    geom_point(size=1.5)+
+    geom_smooth(method = "lm")+
+    scale_color_manual(values=sp_color)+
+   # scale_fill_manual(values=sp_color)+
+    facet_grid(rows=vars(pattern),cols=vars(fct_relevel(pool_sp, c(sp[1], sp[2], mixture))))+
+    labs(y="stem biomass (kg)",x="N. of neighbors (50 cm)")+
+    theme_light(base_size = 10) +
+    theme(legend.position = "bottom",title = element_text(size=12,face = "italic"),strip.text = element_text(size = 10, face = "bold"),
+          axis.title = element_text(size = 11, face = "bold"),
+          legend.title = element_text(size = 12, face = "bold"))
+  
+  
+  return(plot.x)
+  
+  } else{
+    data.w <- filter(data,pool_sp==sp[1])
+    data.x <- filter(data, pool_sp==sp[2])
+    data.y <- filter(data, pool_sp==sp[3])
+    data.z <- filter(data, pool_sp==sp[4])
+  
+    data.j <- rbind(data.i,data.w, data.x, data.y, data.z)
+    
+    
+    plot.x <- ggplot(data= data.j, aes(x=neigh_50, y=SB, colour=species))+
+      geom_point(size=1.5)+
+      geom_smooth(method = "lm")+
+      scale_color_manual(values=sp_color)+
+      # scale_fill_manual(values=sp_color)+
+      facet_grid(rows=vars(pattern),cols=vars(fct_relevel(pool_sp, c(sp[1], sp[2],sp[3], sp[4], mixture))))+
+      labs(y="stem biomass (kg)",x="N. of neighbors (50 cm)")+
+      theme_light(base_size = 10) +
+      theme(legend.position = "bottom",title = element_text(size=12,face = "italic"),strip.text = element_text(size = 10, face = "bold"),
+            axis.title = element_text(size = 11, face = "bold"),
+            legend.title = element_text(size = 12, face = "bold"))
+    
+    return(plot.x)
+    
+  }
+} 
+```
+
+#### *Larix laricina - Quercus rubra*
+
+```{r}
+#| echo: false
+#| message: false
+compgrowth(data=exp3b_2025,mixture = "LALA/QURU")
+```
+
 #### *Larix laricina - Picea glauca*
 
 ```{r}
-#| echo: true
+#| echo: false
+#| message: false
 
-ggplot(filter(exp3b_2025, pool_sp=="PIGL/LALA"), aes(x=neigh_50, y=SB, colour = pattern))+
-  geom_point( size=1.5)+
-  facet_wrap(~ fct_relevel(species, c("LALA", "PIGL")), scales="free_y",nrow = 1)+
-  labs(y="stem biomass (kg)",x="N. of neighbors (50 cm)")+
-  guides(colour = guide_legend(title = "Pattern"))+
-  theme_light(base_size = 10) +
-  theme(title = element_text(size=14,face = "bold"),strip.text = element_text(size = 10, face = "bold"),
-        axis.title = element_text(size = 11, face = "bold"),
-        legend.title = element_text(size = 12, face = "bold"))
+compgrowth(data=exp3b_2025,mixture = "PIGL/LALA")
+```
+
+#### *Picea glauca - Quercus rubra*
+
+```{r}
+#| echo: false
+#| message: false
+
+compgrowth(data=exp3b_2025,mixture = "PIGL/QURU")
+```
+
+#### *Acer saccharum - Picea glauca*
+
+```{r}
+#| echo: false
+#| message: false
+
+compgrowth(data=exp3b_2025,mixture = "PIGL/ACSA")
+```
+
+#### *Acer saccharum - Picea glauca*
+
+```{r}
+#| echo: false
+#| message: false
+
+compgrowth(data=exp3b_2025,mixture = "QURU/ACSA")
+```
+
+#### Four-species mixture
+
+```{r}
+#| echo: false
+#| message: false
+
+compgrowth(data=exp3b_2025,mixture = "4SP")
 ```
