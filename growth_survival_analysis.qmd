@@ -126,7 +126,7 @@ ggplot(exp3b_2025, aes(x=neigh_50, y=SB, colour = pattern))+
 
 It's important to clarify that here we're using monocultures and mixtures data together. Let separate them and show effects by species.
 
-#### Monocultures
+### Monocultures
 
 ```{r}
 #| echo: true
@@ -142,7 +142,7 @@ ggplot(filter(exp3b_2025, composition=="Mono"), aes(x=neigh_50, y=SB, colour = p
         legend.title = element_text(size = 12, face = "bold"))
 ```
 
-#### *Mixtures*
+### *Mixtures*
 
 ```{r}
 #| echo: true
@@ -157,6 +157,8 @@ ggplot(filter(exp3b_2025, !composition=="Mono"), aes(x=neigh_50, y=SB, colour = 
         axis.title = element_text(size = 11, face = "bold"),
         legend.title = element_text(size = 12, face = "bold"))
 ```
+
+### Effect by species
 
 The differences are not clear, since we're using individuals growing in all mixtures. Let's compare the growth of each species by species richness and pattern.
 
@@ -234,6 +236,8 @@ ggplot(acsa_2025, aes(x=neigh_50, y=SB))+
         legend.title = element_text(size = 12, face = "bold"))
 
 ```
+
+### Effect by mixture
 
 Now let's compare the growth of each species by mixture and pattern.
 
@@ -348,4 +352,163 @@ compgrowth(data=exp3b_2025,mixture = "QURU/ACSA")
 #| message: false
 
 compgrowth(data=exp3b_2025,mixture = "4SP")
+```
+
+## Expected growth vs observed growth
+
+Here, we compare species' expected growth (using the growth in the monocultures as reference) with the species' observed growth in the mixtures.
+
+First, we get the required data: initial species abundances and observed abundances and biomass over time. Then, we filter to use only the observed data in 2025 in the random and complex pattern.
+
+```{r}
+#| echo: true
+
+pred_abund_3b <- readRDS("initial_abundance.rds")
+sp_abund_3b <-  readRDS("observed_species_abundances.rds") 
+sp_biom_3b <- readRDS("observed_species_biomass.rds") 
+
+```
+
+We use the equations from Tatsumi and Loreau (2021) to calculate expected and observed growth and used to calculate size complementarity and size selection effects. densize_sp is functions that adapt their equations to be used in R.
+
+```{r}
+#| include: false
+
+densize_sp <- function(init.dens, final.dens, final.yield, germ.dens) {
+  
+  Nsp          <- ncol(init.dens)
+  Nplot        <- nrow(init.dens)
+  
+  WhichMono    <- unlist(ifelse(rowSums(init.dens!=0)==1, apply(init.dens!=0, 1, which), rep(0, Nplot)))
+  
+  
+  Dprime       <- matrix(rep(sapply(1:Nsp, function(s) mean(final.dens[WhichMono==s, s])), Nplot), nrow=Nplot, byrow=T)
+  Dobserved    <- final.dens
+  Dexpected    <- sweep(init.dens, 1, rowSums(init.dens), "/") * Dprime
+  DeltaD       <- Dobserved - Dexpected
+  
+  Wprime       <- matrix(rep(sapply(1:Nsp, function(s) sum(final.yield[WhichMono==s, s]) / sum(final.dens[WhichMono==s, s])), Nplot), nrow=Nplot, byrow=T)
+  Wobserved    <- ifelse(final.dens!=0, as.matrix(final.yield / final.dens), 0)
+  Wexpected    <- Wprime
+  DeltaW       <- Wobserved - Wexpected
+  
+  M            <- matrix(rep(sapply(1:Nsp, function(s) mean(final.yield[WhichMono==s, s])), Nplot), nrow=Nplot, byrow=T)
+  Mmean        <- rowSums(M * (init.dens > 0)) / rowSums(init.dens > 0)
+  
+  
+  dens.compl    <- (       Mmean/2/M  * (Wobserved + Wexpected) * DeltaD)
+  dens.compl    <- dens.compl[WhichMono==0,]
+  dens.compl$plotID  <- row.names(dens.compl) 
+  dens.selec    <- ((1/2 - Mmean/2/M) * (Wobserved + Wexpected) * DeltaD)
+  dens.selec    <- dens.selec[WhichMono==0,]
+  dens.selec$plotID  <- row.names(dens.selec) 
+  size.compl    <- (     Mmean/2/M  * (Dobserved + Dexpected) * DeltaW)
+  size.compl    <- size.compl[WhichMono==0,]
+  size.compl$plotID  <- row.names(size.compl) 
+  size.selec    <- ((1/2 - Mmean/2/M) * (Dobserved + Dexpected) * DeltaW)
+  size.selec    <- size.selec[WhichMono==0,]
+  size.selec$plotID  <- row.names(size.selec) 
+  
+  dens.compl <- pivot_longer(
+    dens.compl,
+    cols = 1:4,
+    names_to = "species",
+    values_to = "dens_CE"
+  )
+  
+  dens.selec <- pivot_longer(
+    dens.selec,
+    cols = 1:4,
+    names_to = "species",
+    values_to = "dens_SE"
+  )
+  
+  size.compl <- pivot_longer(
+    size.compl,
+    cols = 1:4,
+    names_to = "species",
+    values_to = "size_CE"
+  )
+  
+  size.selec <- pivot_longer(
+    size.selec,
+    cols = 1:4,
+    names_to = "species",
+    values_to = "size_SE"
+  )
+  
+  
+  Res    <- cbind(dens.compl, dens.selec[,3], size.compl[,3], size.selec[,3])
+  
+  return(Res)
+}
+
+
+densize_y<-function(pre_ab,fin_ab,yield, Y, treat){
+  #pre_ab=pred_abund_3b
+  #fin_ab=sp_abund_3b
+  #yield=sp_biom_3b
+  #treat="Com"
+  #Y=2025
+  ## initial abundance
+  pre_ab_t <- filter(pred_abund_3b, treatment==treat)
+  pred_abund <-  pre_ab_t[c(1, 6, 8)]
+  pred_abund <- pred_abund%>% pivot_wider(
+    names_from =  species, values_from = abundance_ha, values_fill = list(abundance_ha = 0)) %>% as.data.frame()
+  row.names(pred_abund) <- pred_abund$plotID
+  pred_abund <- pred_abund[,2:5]
+  
+  ## final abundance
+  data_exp3b_t <- filter(fin_ab, treatment==treat,year==Y)
+  abundances_metadata <-  data_exp3b_t[c(2, 7, 9)]
+  abundances_tr <-  abundances_metadata %>% pivot_wider(
+    names_from =  species, values_from = abundance_ha, values_fill = list(abundance_ha = 0)) %>% as.data.frame()
+  row.names(abundances_tr) <- abundances_tr$plotID
+  abundances_tr <- abundances_tr[,2:5]
+  
+  ## productivity 
+  sp_3b_y <- filter(yield,year==Y, treatment==treat)
+  prod_3b_tr <- sp_3b_y[c("plotID","species","SB_ha")] %>% as.data.frame()
+  prod_sp_y <-  prod_3b_tr  %>% pivot_wider(
+    names_from = species, values_from="SB_ha", values_fill = list("SB_ha" = 0)) %>% as.data.frame()
+  row.names(prod_sp_y)=prod_sp_y$plotID
+  prod_sp_y <- prod_sp_y[,2:5]
+  #prod_sp_y[prod_sp_y == 0] <- NA
+  
+  ## mixture plots
+  
+  plot_mixtures <- filter(pred_abund_3b, treatment==treat, !composition=="Mono")
+  plotID_t <- levels(as.factor(plot_mixtures$plotID))
+  
+  ##density & size analysis
+  densize_y <- densize_sp(pred_abund, abundances_tr,prod_sp_y) %>% as.data.frame()
+  densize_y$year <- rep(Y,length(densize_y$plot))
+  #densize_y <- densize_y[c(6,5,1:4)]
+  return(densize_y)
+  
+}
+
+
+```
+
+```{r}
+#| echo: true
+
+years <- levels(factor(sp_biom_3b$year)) 
+f_densize_sp <- list()
+
+for(i in years){ 
+  reg_i=densize_y(pre_ab=pred_abund_3b, fin_ab = sp_abund_3b, yield = sp_biom_3b, Y=i, treat="Reg")
+  rad_i=densize_y(pre_ab=pred_abund_3b, fin_ab = sp_abund_3b, yield = sp_biom_3b, Y=i, treat="Rand")
+  com_i=densize_y(pre_ab=pred_abund_3b, fin_ab = sp_abund_3b, yield = sp_biom_3b, Y=i, treat="Com")
+  densize_i=rbind(com_i,rad_i,reg_i)
+  f_densize_sp[[i]] <- densize_i
+}
+
+densize_sp <- rbind(f_densize_sp$`2020`,f_densize_sp$`2021`,f_densize_sp$`2022`,f_densize_sp$`2023`,f_densize_sp$`2024`,f_densize_sp$`2025`)%>%as.data.frame()
+
+densize_sp$year <- as.numeric(exp3b_densize_sp$year)
+densize_sp <- filter(densize_sp, !year==2020)
+densize_sp <- densize_sp %>% separate(col=plotID,into=c("experiment", "block", "pattern","pool_sp"),sep="-",remove=F)
+densize_sp <- densize_sp[c(11,1:10)]
 ```
