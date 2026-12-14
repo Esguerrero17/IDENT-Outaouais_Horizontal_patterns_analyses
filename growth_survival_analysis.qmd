@@ -507,7 +507,7 @@ for(i in years){
 
 densize_sp <- rbind(f_densize_sp$`2020`,f_densize_sp$`2021`,f_densize_sp$`2022`,f_densize_sp$`2023`,f_densize_sp$`2024`,f_densize_sp$`2025`)%>%as.data.frame()
 
-densize_sp$year <- as.numeric(exp3b_densize_sp$year)
+densize_sp$year <- as.numeric(densize_sp$year)
 densize_sp <- filter(densize_sp, !year==2020)
 densize_sp <- densize_sp %>% separate(col=plotID,into=c("experiment", "block", "pattern","pool_sp"),sep="-",remove=F)
 densize_sp <- densize_sp[c(11,1:10)]

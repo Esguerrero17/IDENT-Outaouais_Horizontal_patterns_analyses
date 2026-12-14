@@ -93,7 +93,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <li><a href="#required-data" id="toc-required-data" class="nav-link" data-scroll-target="#required-data">Required data</a></li>
   <li><a href="#individual-growth" id="toc-individual-growth" class="nav-link" data-scroll-target="#individual-growth">Individual growth</a></li>
   <li><a href="#competition-index" id="toc-competition-index" class="nav-link" data-scroll-target="#competition-index">Competition index</a></li>
-  <li><a href="#competition-effect-on-tree-growth" id="toc-competition-effect-on-tree-growth" class="nav-link" data-scroll-target="#competition-effect-on-tree-growth">Competition effect on tree growth</a></li>
+  <li><a href="#competition-effect-on-tree-growth" id="toc-competition-effect-on-tree-growth" class="nav-link" data-scroll-target="#competition-effect-on-tree-growth">Competition effect on tree growth</a>
+  <ul class="collapse">
+  <li><a href="#monocultures" id="toc-monocultures" class="nav-link" data-scroll-target="#monocultures">Monocultures</a></li>
+  <li><a href="#mixtures" id="toc-mixtures" class="nav-link" data-scroll-target="#mixtures"><em>Mixtures</em></a></li>
+  <li><a href="#effect-by-species" id="toc-effect-by-species" class="nav-link" data-scroll-target="#effect-by-species">Effect by species</a></li>
+  <li><a href="#effect-by-mixture" id="toc-effect-by-mixture" class="nav-link" data-scroll-target="#effect-by-mixture">Effect by mixture</a></li>
+  </ul></li>
+  <li><a href="#expected-growth-vs-observed-growth" id="toc-expected-growth-vs-observed-growth" class="nav-link" data-scroll-target="#expected-growth-vs-observed-growth">Expected growth vs observed growth</a></li>
   </ul>
 </nav>
 </div>
@@ -231,8 +238,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 </div>
 <p>It’s important to clarify that here we’re using monocultures and mixtures data together. Let separate them and show effects by species.</p>
-<section id="monocultures" class="level4">
-<h4 class="anchored" data-anchor-id="monocultures">Monocultures</h4>
+<section id="monocultures" class="level3">
+<h3 class="anchored" data-anchor-id="monocultures">Monocultures</h3>
 <div class="cell">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb10"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="fu">ggplot</span>(<span class="fu">filter</span>(exp3b_2025, composition<span class="sc">==</span><span class="st">"Mono"</span>), <span class="fu">aes</span>(<span class="at">x=</span>neigh_50, <span class="at">y=</span>SB, <span class="at">colour =</span> pattern))<span class="sc">+</span></span>
 <span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_point</span>( <span class="at">size=</span><span class="fl">2.5</span>)<span class="sc">+</span></span>
@@ -252,8 +259,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 </div>
 </section>
-<section id="mixtures" class="level4">
-<h4 class="anchored" data-anchor-id="mixtures"><em>Mixtures</em></h4>
+<section id="mixtures" class="level3">
+<h3 class="anchored" data-anchor-id="mixtures"><em>Mixtures</em></h3>
 <div class="cell">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb11"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="fu">ggplot</span>(<span class="fu">filter</span>(exp3b_2025, <span class="sc">!</span>composition<span class="sc">==</span><span class="st">"Mono"</span>), <span class="fu">aes</span>(<span class="at">x=</span>neigh_50, <span class="at">y=</span>SB, <span class="at">colour =</span> pattern))<span class="sc">+</span></span>
 <span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_point</span>( <span class="at">size=</span><span class="fl">2.5</span>)<span class="sc">+</span></span>
@@ -272,8 +279,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 </div>
 </div>
-<p>The differences are not clear, since we’re using individuals growing in all mixtures. Let’s compare the growth of each species by species richness and pattern.</p>
 </section>
+<section id="effect-by-species" class="level3">
+<h3 class="anchored" data-anchor-id="effect-by-species">Effect by species</h3>
+<p>The differences are not clear, since we’re using individuals growing in all mixtures. Let’s compare the growth of each species by species richness and pattern.</p>
 <section id="larix-laricina" class="level4">
 <h4 class="anchored" data-anchor-id="larix-laricina"><em>Larix laricina</em></h4>
 <div class="cell">
@@ -365,8 +374,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 </div>
 </div>
-<p>Now let’s compare the growth of each species by mixture and pattern.</p>
 </section>
+</section>
+<section id="effect-by-mixture" class="level3">
+<h3 class="anchored" data-anchor-id="effect-by-mixture">Effect by mixture</h3>
+<p>Now let’s compare the growth of each species by mixture and pattern.</p>
 <section id="larix-laricina---quercus-rubra" class="level4">
 <h4 class="anchored" data-anchor-id="larix-laricina---quercus-rubra"><em>Larix laricina - Quercus rubra</em></h4>
 <div class="cell">
@@ -439,6 +451,37 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 </div>
 </section>
+</section>
+</section>
+<section id="expected-growth-vs-observed-growth" class="level2">
+<h2 class="anchored" data-anchor-id="expected-growth-vs-observed-growth">Expected growth vs observed growth</h2>
+<p>Here, we compare species’ expected growth (using the growth in the monocultures as reference) with the species’ observed growth in the mixtures.</p>
+<p>First, we get the required data: initial species abundances and observed abundances and biomass over time. Then, we filter to use only the observed data in 2025 in the random and complex pattern.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb16"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>pred_abund_3b <span class="ot">&lt;-</span> <span class="fu">readRDS</span>(<span class="st">"initial_abundance.rds"</span>)</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>sp_abund_3b <span class="ot">&lt;-</span>  <span class="fu">readRDS</span>(<span class="st">"observed_species_abundances.rds"</span>) </span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>sp_biom_3b <span class="ot">&lt;-</span> <span class="fu">readRDS</span>(<span class="st">"observed_species_biomass.rds"</span>) </span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>We use the equations from Tatsumi and Loreau (2021) to calculate expected and observed growth and used to calculate size complementarity and size selection effects. densize_sp is functions that adapt their equations to be used in R.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb17"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a>years <span class="ot">&lt;-</span> <span class="fu">levels</span>(<span class="fu">factor</span>(sp_biom_3b<span class="sc">$</span>year)) </span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>f_densize_sp <span class="ot">&lt;-</span> <span class="fu">list</span>()</span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span>(i <span class="cf">in</span> years){ </span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>  reg_i<span class="ot">=</span><span class="fu">densize_y</span>(<span class="at">pre_ab=</span>pred_abund_3b, <span class="at">fin_ab =</span> sp_abund_3b, <span class="at">yield =</span> sp_biom_3b, <span class="at">Y=</span>i, <span class="at">treat=</span><span class="st">"Reg"</span>)</span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a>  rad_i<span class="ot">=</span><span class="fu">densize_y</span>(<span class="at">pre_ab=</span>pred_abund_3b, <span class="at">fin_ab =</span> sp_abund_3b, <span class="at">yield =</span> sp_biom_3b, <span class="at">Y=</span>i, <span class="at">treat=</span><span class="st">"Rand"</span>)</span>
+<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a>  com_i<span class="ot">=</span><span class="fu">densize_y</span>(<span class="at">pre_ab=</span>pred_abund_3b, <span class="at">fin_ab =</span> sp_abund_3b, <span class="at">yield =</span> sp_biom_3b, <span class="at">Y=</span>i, <span class="at">treat=</span><span class="st">"Com"</span>)</span>
+<span id="cb17-8"><a href="#cb17-8" aria-hidden="true" tabindex="-1"></a>  densize_i<span class="ot">=</span><span class="fu">rbind</span>(com_i,rad_i,reg_i)</span>
+<span id="cb17-9"><a href="#cb17-9" aria-hidden="true" tabindex="-1"></a>  f_densize_sp[[i]] <span class="ot">&lt;-</span> densize_i</span>
+<span id="cb17-10"><a href="#cb17-10" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb17-11"><a href="#cb17-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-12"><a href="#cb17-12" aria-hidden="true" tabindex="-1"></a>densize_sp <span class="ot">&lt;-</span> <span class="fu">rbind</span>(f_densize_sp<span class="sc">$</span><span class="st">`</span><span class="at">2020</span><span class="st">`</span>,f_densize_sp<span class="sc">$</span><span class="st">`</span><span class="at">2021</span><span class="st">`</span>,f_densize_sp<span class="sc">$</span><span class="st">`</span><span class="at">2022</span><span class="st">`</span>,f_densize_sp<span class="sc">$</span><span class="st">`</span><span class="at">2023</span><span class="st">`</span>,f_densize_sp<span class="sc">$</span><span class="st">`</span><span class="at">2024</span><span class="st">`</span>,f_densize_sp<span class="sc">$</span><span class="st">`</span><span class="at">2025</span><span class="st">`</span>)<span class="sc">%&gt;%</span><span class="fu">as.data.frame</span>()</span>
+<span id="cb17-13"><a href="#cb17-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-14"><a href="#cb17-14" aria-hidden="true" tabindex="-1"></a>densize_sp<span class="sc">$</span>year <span class="ot">&lt;-</span> <span class="fu">as.numeric</span>(densize_sp<span class="sc">$</span>year)</span>
+<span id="cb17-15"><a href="#cb17-15" aria-hidden="true" tabindex="-1"></a>densize_sp <span class="ot">&lt;-</span> <span class="fu">filter</span>(densize_sp, <span class="sc">!</span>year<span class="sc">==</span><span class="dv">2020</span>)</span>
+<span id="cb17-16"><a href="#cb17-16" aria-hidden="true" tabindex="-1"></a>densize_sp <span class="ot">&lt;-</span> densize_sp <span class="sc">%&gt;%</span> <span class="fu">separate</span>(<span class="at">col=</span>plotID,<span class="at">into=</span><span class="fu">c</span>(<span class="st">"experiment"</span>, <span class="st">"block"</span>, <span class="st">"pattern"</span>,<span class="st">"pool_sp"</span>),<span class="at">sep=</span><span class="st">"-"</span>,<span class="at">remove=</span>F)</span>
+<span id="cb17-17"><a href="#cb17-17" aria-hidden="true" tabindex="-1"></a>densize_sp <span class="ot">&lt;-</span> densize_sp[<span class="fu">c</span>(<span class="dv">11</span>,<span class="dv">1</span><span class="sc">:</span><span class="dv">10</span>)]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
 </section>
 
 </main>
