@@ -2,7 +2,7 @@
 title: "Growth_survival_analysis"
 author: "Sebastian Guerrero"
 format: html
-html:embed-resources: true
+embed-resources: true
 toc: true
 editor: visual
 ---
