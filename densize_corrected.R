@@ -104,6 +104,10 @@ densize_sp <- function(init.dens, final.dens, final.yield, germ.dens) {
   
   
   Res    <- cbind(dens.compl, dens.selec[,3], size.compl[,3], size.selec[,3])
-
+  Res$status <- rowSums(Res[3:6]) 
+  Res <- filter(Res, !status==0)
+  Res <- Res[,-7]
+  Res$size.ef <- Res$size_CE+Res$size_SE
+  Res$dens.ef <- Res$dens_CE+Res$dens_SE
   return(Res)
 }

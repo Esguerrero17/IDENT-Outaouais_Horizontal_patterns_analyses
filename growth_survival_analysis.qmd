@@ -354,9 +354,9 @@ compgrowth(data=exp3b_2025,mixture = "QURU/ACSA")
 compgrowth(data=exp3b_2025,mixture = "4SP")
 ```
 
-## Expected growth vs observed growth
+## Expected growth and survival vs observed growth and survival
 
-Here, we compare species' expected growth (using the growth in the monocultures as reference) with the species' observed growth in the mixtures.
+Here, we compare species' expected growth and survival (using the growth and survival in the monocultures as reference) with the species' observed growth and survival in the mixtures.
 
 First, we get the required data: initial species abundances and observed abundances and biomass over time. Then, we filter to use only the observed data in 2025 in the random and complex pattern.
 
@@ -369,7 +369,7 @@ sp_biom_3b <- readRDS("observed_species_biomass.rds")
 
 ```
 
-We use the equations from Tatsumi and Loreau (2021) to calculate expected and observed growth and used to calculate size complementarity and size selection effects. densize_sp is functions that adapt their equations to be used in R.
+We use the equations from Tatsumi and Loreau (2021) to calculate density- and size-mediated effects. densize_sp is a function that adapt their equations to be used in R.
 
 ```{r}
 #| include: false
@@ -439,7 +439,11 @@ densize_sp <- function(init.dens, final.dens, final.yield, germ.dens) {
   
   
   Res    <- cbind(dens.compl, dens.selec[,3], size.compl[,3], size.selec[,3])
-  
+  Res$status <- rowSums(Res[3:6]) 
+  Res <- filter(Res, !status==0)
+  Res <- Res[,-7]
+  Res$size.ef <- Res$size_CE+Res$size_SE
+  Res$dens.ef <- Res$dens_CE+Res$dens_SE
   return(Res)
 }
 
@@ -505,10 +509,254 @@ for(i in years){
   f_densize_sp[[i]] <- densize_i
 }
 
-densize_sp <- rbind(f_densize_sp$`2020`,f_densize_sp$`2021`,f_densize_sp$`2022`,f_densize_sp$`2023`,f_densize_sp$`2024`,f_densize_sp$`2025`)%>%as.data.frame()
+densize.sp <- rbind(f_densize_sp$`2021`,f_densize_sp$`2022`,f_densize_sp$`2023`,f_densize_sp$`2024`,f_densize_sp$`2025`)%>%as.data.frame()
 
-densize_sp$year <- as.numeric(densize_sp$year)
-densize_sp <- filter(densize_sp, !year==2020)
-densize_sp <- densize_sp %>% separate(col=plotID,into=c("experiment", "block", "pattern","pool_sp"),sep="-",remove=F)
-densize_sp <- densize_sp[c(11,1:10)]
+densize.sp$year <- as.numeric(densize.sp$year)
+densize.sp <- densize.sp %>% separate(col=plotID,into=c("experiment", "block", "pattern","pool_sp"),sep="-",remove=F)
+densize.sp <- densize.sp[c(13,1:12)]
+#densize_sp$CE <- densize_sp$size_CE+densize_sp$dens_CE
+#densize_sp$SE <- densize_sp$size_SE+densize_sp$dens_SE
+```
+
+### Efffect by mixture
+
+Now, we want to know the size- and density-mediated diversity effects by species under different mixtures and patterns. Then we'll plot the results over time for each mixture.
+
+```{r}
+#| include: false
+
+
+sp_data <-densize.sp %>%   
+  group_by(pool_sp, species, year, pattern) %>%
+  summarise(
+    EF_mean = mean(size.ef),
+    EF_se = sd(size.ef) / sqrt(n()),
+    .groups = "drop"
+  )
+
+sp_data.1 <- densize.sp %>%   
+  group_by(pool_sp, species, year, pattern) %>%
+  summarise(
+    EF_mean = mean(dens.ef),
+    EF_se = sd(dens.ef) / sqrt(n()),
+    .groups = "drop"
+  )
+
+sp_data <- rbind(sp_data,sp_data.1)
+
+sp_data$Y <- sp_data$year-2020
+sp_data$effect <- factor(c(rep("Size-mediated effect",210),rep("Density-mediated effect",210)))
+
+sp_data <- sp_data %>%
+  mutate(
+    x_pos = ifelse(effect == "Size-mediated effect", Y - 0.2, Y + 0.2))
+
+sp_data$effect <- fct_relevel(sp_data$effect, "Size-mediated effect", "Density-mediated effect")
+
+sp_data$mixture <- as.factor(sp_data$pool_sp)
+sp_data$pattern <- as.factor(sp_data$pattern)
+
+levels(sp_data$mixture) <- c("4-Sp","LALA-QURU","PIGL-ACSA","LALA-PIGL","PIGL-QURU","QURU-ACSA")
+
+levels(sp_data$pattern) <- c("Complex", "Random", "Regular")
+
+
+effect_plot <- function(data,mixt, free.scales=F){
+  
+  ef_colors <- c(
+    "Size-mediated effect" = "#288F00", 
+    "Density-mediated effect"= "#16697A"
+  )
+  
+  data.i <- filter(data, mixture==mixt)
+  
+  if (free.scales==T) { 
+    
+  ggplot()+
+    geom_bar(data = data.i, aes(x =x_pos, y = EF_mean, fill = effect),stat = "identity",position = "stack", width = 0.4)+
+    geom_errorbar(data=data.i,aes(x=x_pos, y=EF_mean, ymin=EF_mean-EF_se, ymax = EF_mean+EF_se),size=0.5,width=0.2, position=position_dodge(0.5))+
+    geom_hline(yintercept = 0, color = "black", linewidth = 0.5) +  
+    scale_x_continuous(breaks = c(1:5))+
+    #scale_y_continuous(limits = c(-40,205),breaks = seq(-20,200, by=50))+
+    scale_fill_manual(values = ef_colors) +
+    #facet_wrap(~ fct_relevel(clus_cwmpc1,c("Low CWM PC1", "Medium CWM PC1", "High CWM PC1"))+fct_relevel(treatment, c("Regular", "Random", "Complex")),ncol=3)+
+    facet_grid(scales = "free_y",rows=vars(species),cols=vars(fct_relevel(pattern, c("Regular", "Random", "Complex"))))+
+    labs(y = "Net Diversity Effects (ton/ha)", x = "Year",fill="Effect") +
+    theme_light(base_size = 14) +
+    theme(panel.grid.major = element_blank(),   
+          panel.grid.minor = element_blank(), 
+          legend.title = element_text(size = 12, face = "bold"),
+          strip.text.x=element_text(margin= margin(t=0.1,b=0.1,unit="cm"),size = 12,color = "black"),
+          strip.text.y=element_text(margin= margin(r=0.1,l=0.1,unit="cm"),size = 12,color = "black"),
+          axis.title = element_text(size = 14),
+          legend.position = "bottom")
+  }
+  
+  else {
+    
+    ggplot()+
+      geom_bar(data = data.i, aes(x =x_pos, y = EF_mean, fill = effect),stat = "identity",position = "stack", width = 0.4)+
+      geom_errorbar(data=data.i,aes(x=x_pos, y=EF_mean, ymin=EF_mean-EF_se, ymax = EF_mean+EF_se),size=0.5,width=0.2, position=position_dodge(0.5))+
+      geom_hline(yintercept = 0, color = "black", linewidth = 0.5) +  
+      scale_x_continuous(breaks = c(1:5))+
+      #scale_y_continuous(limits = c(-40,205),breaks = seq(-20,200, by=50))+
+      scale_fill_manual(values = ef_colors) +
+      #facet_wrap(~ fct_relevel(clus_cwmpc1,c("Low CWM PC1", "Medium CWM PC1", "High CWM PC1"))+fct_relevel(treatment, c("Regular", "Random", "Complex")),ncol=3)+
+      facet_grid(rows=vars(species),cols=vars(fct_relevel(pattern, c("Regular", "Random", "Complex"))))+
+      labs(y = "Net Diversity Effects (ton/ha)", x = "Year",fill="Effect") +
+      theme_light(base_size = 14) +
+      theme(panel.grid.major = element_blank(),   
+            panel.grid.minor = element_blank(), 
+            legend.title = element_text(size = 12, face = "bold"),
+            strip.text.x=element_text(margin= margin(t=0.1,b=0.1,unit="cm"),size = 12,color = "black"),
+            strip.text.y=element_text(margin= margin(r=0.1,l=0.1,unit="cm"),size = 12,color = "black"),
+            axis.title = element_text(size = 14),
+            legend.position = "bottom")
+    
+  }
+}
+```
+
+#### *Larix laricina - Quercus rubra*
+
+```{r}
+#| echo: false
+#| message: false
+#| warning: false
+
+effect_plot(sp_data,"LALA-QURU", free.scales = T)
+```
+
+#### *Larix laricina - Picea glauca*
+
+```{r}
+#| echo: false
+
+effect_plot(sp_data,"LALA-PIGL", free.scales = T)
+
+```
+
+#### *Acer saccharum - Picea glauca*
+
+```{r}
+#| echo: false
+
+effect_plot(sp_data,"PIGL-ACSA")
+
+```
+
+#### *Picea glauca - Quercus rubra*
+
+```{r}
+#| echo: false
+
+effect_plot(sp_data,"PIGL-QURU")
+
+```
+
+#### *Acer saccharum - Quercus rubra*
+
+```{r}
+#| echo: false
+
+effect_plot(sp_data,"QURU-ACSA")
+
+```
+
+#### Four-species mixture
+
+```{r}
+#| echo: false
+
+data_4sp <- filter(sp_data, mixture=="4-Sp")
+
+ef_colors <- c(
+  "Size-mediated effect" = "#288F00", 
+  "Density-mediated effect"= "#16697A"
+)
+
+
+ggplot()+
+  geom_bar(data = data_4sp, aes(x =x_pos, y = EF_mean, fill = effect),stat = "identity",position = "stack", width = 0.4)+
+  geom_errorbar(data=data_4sp,aes(x=x_pos, y=EF_mean, ymin=EF_mean-EF_se, ymax = EF_mean+EF_se),size=0.5,width=0.2, position=position_dodge(0.5))+
+  geom_hline(yintercept = 0, color = "black", linewidth = 0.5) +  
+  scale_x_continuous(breaks = c(1:5))+
+  #scale_y_continuous(limits = c(-40,205),breaks = seq(-20,200, by=50))+
+  scale_fill_manual(values = ef_colors) +
+  #facet_wrap(~ fct_relevel(clus_cwmpc1,c("Low CWM PC1", "Medium CWM PC1", "High CWM PC1"))+fct_relevel(treatment, c("Regular", "Random", "Complex")),ncol=3)+
+  facet_grid(scales = "free_y",rows=vars(fct_relevel(species,c("LALA","QURU","PIGL","ACSA"))),cols=vars(fct_relevel(pattern, c("Regular", "Random", "Complex"))))+
+  labs(y = "Net Diversity Effects (ton/ha)", x = "Year",fill="Effect") +
+  theme_light(base_size = 14) +
+  theme(panel.grid.major = element_blank(),   
+        panel.grid.minor = element_blank(), 
+        legend.title = element_text(size = 12, face = "bold"),
+        strip.text.x=element_text(margin= margin(t=0.1,b=0.1,unit="cm"),size = 12,color = "black"),
+        strip.text.y=element_text(margin= margin(r=0.1,l=0.1,unit="cm"),size = 12,color = "black"),
+        axis.title = element_text(size = 14),
+        legend.position = "bottom")
+```
+
+### Effect by species
+
+Finally, we plot the average size- and density-mediated diversity effects by species under different patterns over time.
+
+```{r}
+#| echo: false
+
+sp_data2 <-densize.sp %>%   
+  group_by(species, year, pattern) %>%
+  summarise(
+    EF_mean = mean(size.ef),
+    EF_se = sd(size.ef) / sqrt(n()),
+    .groups = "drop"
+  )
+
+sp_data2.1 <- densize.sp %>%   
+  group_by(species, year, pattern) %>%
+  summarise(
+    EF_mean = mean(dens.ef),
+    EF_se = sd(dens.ef) / sqrt(n()),
+    .groups = "drop"
+  )
+
+sp_data2 <- rbind(sp_data2,sp_data2.1)
+
+sp_data2$Y <- sp_data2$year-2020
+sp_data2$effect <- factor(c(rep("Size-mediated effect",60),rep("Density-mediated effect",60)))
+
+sp_data2 <- sp_data2 %>%
+  mutate(
+    x_pos = ifelse(effect == "Size-mediated effect", Y - 0.2, Y + 0.2))
+
+sp_data2$effect <- fct_relevel(sp_data2$effect, "Size-mediated effect", "Density-mediated effect")
+
+sp_data2$pattern <- as.factor(sp_data2$pattern)
+
+levels(sp_data2$pattern) <- c("Complex", "Random", "Regular")
+
+
+ef_colors <- c(
+  "Size-mediated effect" = "#288F00", 
+  "Density-mediated effect"= "#16697A"
+)
+
+    ggplot()+
+      geom_bar(data = sp_data2, aes(x =x_pos, y = EF_mean, fill = effect),stat = "identity",position = "stack", width = 0.4)+
+      geom_errorbar(data=sp_data2,aes(x=x_pos, y=EF_mean, ymin=EF_mean-EF_se, ymax = EF_mean+EF_se),size=0.5,width=0.2, position=position_dodge(0.5))+
+      geom_hline(yintercept = 0, color = "black", linewidth = 0.5) +  
+      scale_x_continuous(breaks = c(1:5))+
+      #scale_y_continuous(limits = c(-40,205),breaks = seq(-20,200, by=50))+
+      scale_fill_manual(values = ef_colors) +
+      #facet_wrap(~ fct_relevel(clus_cwmpc1,c("Low CWM PC1", "Medium CWM PC1", "High CWM PC1"))+fct_relevel(treatment, c("Regular", "Random", "Complex")),ncol=3)+
+      facet_grid(scales = "free_y", rows=vars(fct_relevel(species,c("LALA","QURU","PIGL","ACSA"))),cols=vars(fct_relevel(pattern, c("Regular", "Random", "Complex"))))+
+      labs(y = "Net Diversity Effects (ton/ha)", x = "Year",fill="Effect") +
+      theme_light(base_size = 14) +
+      theme(panel.grid.major = element_blank(),   
+            panel.grid.minor = element_blank(), 
+            legend.title = element_text(size = 12, face = "bold"),
+            strip.text.x=element_text(margin= margin(t=0.1,b=0.1,unit="cm"),size = 12,color = "black"),
+            strip.text.y=element_text(margin= margin(r=0.1,l=0.1,unit="cm"),size = 12,color = "black"),
+            axis.title = element_text(size = 14),
+            legend.position = "bottom")
+  
 ```
