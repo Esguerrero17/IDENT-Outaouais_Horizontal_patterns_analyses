@@ -31,6 +31,9 @@ library(lme4)
 library(data.table)
 library(remotes)
 library(compInd)
+library(purrr)
+library(tidyverse)
+library(TreeCompR)
 ```
 
 ## Required data
@@ -41,9 +44,15 @@ Here, we used the master database from IDENT_Outaouais until 2025 (fulldata_2025
 #| echo: true
 #| message: false
 #| warning: false
+
+ind_coord <- read_xlsx("patterns_coordinates.xlsx")
 full_data <- read_xlsx("fulldata_2025.xlsx")
+
 full_data$experiment <- as.factor(full_data$experiment)
 exp3b <- filter(full_data, experiment=="3b")
+ind_coord$pattern <- as.factor(ind_coord$pattern)
+exp3b <- exp3b %>% left_join(ind_coord)
+
 ```
 
 ## Individual growth
@@ -53,8 +62,7 @@ We choosed basal area (m²) and stem biomass (kg) as an indicators of individual
 ```{r}
 #| echo: true
 
-#exp3b=filter(exp3b,!quality==6) ## excluding dead trees
-exp3b <- filter(exp3b,interior_tree=="yes") ## excluding border trees
+exp3b <- filter(exp3b,!quality==6) ## excluding dead trees
 exp3b$year <-  as.factor(exp3b$year)
 exp3b$G <- (pi*(exp3b$diameter/1000)^2)/4
 
@@ -71,49 +79,478 @@ WD <- data.frame(species,WD=c(623,530,381,610))
 exp3b <- exp3b%>%left_join(WD)
 
 exp3b$SB <- (((exp3b$diameter/1000)^2)*(exp3b$height/100)*exp3b$WD)
+
+exp3b$H <- exp3b$height/100 # converting to meters
+exp3b$D <- exp3b$diameter/10 # converting to centimeters
+
+data3b <- exp3b[,c(1,4,6:11,14,17:20,22:24)]
+
+data3b_2025 <- filter(data3b, year=="2025")
 ```
 
-## Competition index
+## Competition indices
 
-We choosed the number of neighbors in a 50 cm radius as a competition index. To calculate it, we used the X-Y coordinates of each individual by pattern.
+We used four competition indices that were calculated using interior trees as focal trees and considering neighbor trees within radius of 0.5 meters. The competition indices were:
+
+1.  **Neighbor count:** $$
+    \text{NC} = \sum_{i=1}^{n_i} 1 = n_i
+    $$
+
+2.  **Distance-weighted neighbor count:**
+
+    $$
+    \text{DWNC} = \sum_{i=1}^{n_i} \frac{1}{dist_{i}}
+    $$
+
+3.  **Hegyi competition index (Hegyi, 1974):**
+
+    $$
+    \text{CI}_{Hegyi} = \sum_{i=1}^{n_i} \frac{\text{D}_i}{\text{D} \cdot dist_{i}}
+    $$
+
+**Braathe competition index (Braathe, 1980):**
+
+$$
+\text{CI}_{Braathe} = \sum_{i=1}^{n_i} \frac{\text{H}_i}{\text{H} \cdot dist_{i}}
+$$
+
+where *n~i~* is the total number of neighbors, *D~i~* and *H~i~* are the basal diameter and height of the neighbor tree *i*, *D* and *H* are the basal diameter and height of the focal tree and *dist~i~*is the distance from the neighbor tree *i* to the focal tree.
+
+We used the functions in the TreeCompR package to calculate the indices.
+
+### Neighbor count
 
 ```{r}
 #| echo: true
 
-ind_coord <- read_xlsx("patterns_coordinates.xlsx")
+plots <- levels(factor(data3b_2025$plotID))
 
-ind_coord$pattern <- as.factor(ind_coord$pattern)
-
-patterns <- levels(ind_coord$pattern)
-neigh50 <- list()
-for (i in patterns){
+CI_NC <- function(target, neigh){
   
-  pattern_i <- filter(ind_coord, pattern==i)
-  near_list <- nearNeighb(pattern_i[,c("x","y")], radius = 50)
-  pattern_i$neigh_50 <- sapply(near_list, nrow)
-  
-  neigh50[[i]] <- pattern_i
+  nrow(neigh)
   
 }
 
+NC_list <- list()
 
-neigh50_patterns<- rbind(neigh50$Reg, neigh50$Rand, neigh50$Com)
-neigh50_patterns$treatment <- as.factor(neigh50_patterns$treatment)
-neigh50_patterns <- neigh50_patterns[c(5,9,20)]
-exp3b <- exp3b %>% left_join(neigh50_patterns) 
+for (i in plots){
+  
+  plot_i <- filter(data3b_2025, plotID==i) 
+  
+  inv_i <- read_inv(
+    inv_source = plot_i,
+    dbh = D,
+    height = H,
+    dbh_unit = "cm", 
+    height_unit = "m", 
+    keep_rest = TRUE,
+    verbose = FALSE)
+  
+  
+  targets_tree <- define_target(
+    inv = inv_i, 
+    target_source = (inv_i$interior_tree=="yes")
+  ) 
+  
+  NC_I <- compete_inv(inv_source = targets_tree, radius = 0.5, method = c("CI_NC"))
+  
+  NC_I<- NC_I[,c(7:9,11,13,1:5,15,16,17,6)] %>% as.data.frame()
+  NC_list[[i]] <- NC_I
+  
+  
+}
+
+neighbor.count <- do.call(rbind, NC_list)
+```
+
+### Distance-weighted neighbor count
+
+```{r}
+#| echo: true
+
+
+CI_DW <- function(target, neigh) {
+  sum(1 - neigh$dist)
+}
+
+
+plots <- levels(factor(data3b_2025$plotID))
+
+DW_list <- list()
+
+for (i in plots){
+  
+  plot_i <- filter(data3b_2025, plotID==i) 
+  
+  inv_i <- read_inv(
+    inv_source = plot_i,
+    dbh = D,
+    height = H,
+    dbh_unit = "cm", 
+    height_unit = "m", 
+    keep_rest = TRUE,
+    verbose = FALSE)
+  
+  
+  targets_tree <- define_target(
+    inv = inv_i, 
+    target_source = (inv_i$interior_tree=="yes")
+  ) 
+  
+  DW_I <- compete_inv(inv_source = targets_tree, radius = 0.5, method = c("CI_DW"))
+  
+  DW_I<- DW_I[,c(7:9,11,13,1:5,15,16,17,6)] %>% as.data.frame()
+  DW_list[[i]] <- DW_I
+  
+}
+
+DW.neigh.count <- do.call(rbind, DW_list)
+```
+
+### **Hegyi competition index** 
+
+For the Hegyi competition index, we split up the contribution to the total competition by neighboring trees belonging to the same species as the focal tree (conspecific competition) and neighboring trees belonging to a different species from the the focal tree (heterospecific competition).
+
+```{r}
+#| echo: true
+
+##---- Conspecific competition ----
+CI_Hegyi_con <- function(target, neigh) {
+  
+  target_species <- target[["species"]]
+  neigh_species <- neigh[["species"]]
+  
+  neigh_het <- neigh[neigh_species == target_species, ]
+  
+  CI_Hegyi(target, neigh_het)
+}
+
+##---- Heterospecific competition ----
+CI_Hegyi_het <- function(target, neigh) {
+  
+  target_species <- target[["species"]]
+  neigh_species <- neigh[["species"]]
+  
+  neigh_het <- neigh[neigh_species != target_species, ]
+  
+  CI_Hegyi(target, neigh_het)
+}
+
+##---- Index calculation ----
+plots <- levels(factor(data3b_2025$plotID))
+
+CI.H_list <- list()
+
+for (i in plots){
+  
+  plot_i <- filter(data3b_2025, plotID==i) 
+  
+  inv_i <- read_inv(
+    inv_source = plot_i,
+    dbh = D,
+    height = H,
+    dbh_unit = "cm", 
+    height_unit = "m", 
+    keep_rest = TRUE,
+    verbose = FALSE)
+  
+  
+  targets_tree <- define_target(
+    inv = inv_i, 
+    target_source = (inv_i$interior_tree=="yes")
+  ) 
+  
+  CH_I <- compete_inv(inv_source = targets_tree, radius = 0.5, method = c("CI_Hegyi_het","CI_Hegyi_con","CI_Hegyi"))
+ 
+  H_index <- CH_I[,c(9:11,13,15,1:5,18,19,6:8)] %>% as.data.frame()
+  
+  CI.H_list[[i]] <- H_index 
+  
+}
+
+CI.Hegyi <- do.call(rbind, CI.H_list)
+
+```
+
+### Braathe competition index
+
+For the Braathe competition index, we also split up the contribution to the total competition by neighboring trees belonging to the same species as the focal tree (conspecific competition) and neighboring trees belonging to a different species from the the focal tree (heterospecific competition).
+
+```{r}
+#| echo: true
+
+##---- Conspecific competition ----
+CI_Braathe_con <- function(target, neigh) {
+  
+  target_species <- target[["species"]]
+  neigh_species <- neigh[["species"]]
+  
+  neigh_het <- neigh[neigh_species == target_species, ]
+  
+  CI_Braathe(target, neigh_het)
+}
+
+##---- Heterospecific competition ----
+CI_Braathe_het <- function(target, neigh) {
+  
+  target_species <- target[["species"]]
+  neigh_species <- neigh[["species"]]
+  
+  neigh_het <- neigh[neigh_species != target_species, ]
+  
+  CI_Braathe(target, neigh_het)
+}
+
+##---- Index calculation ----
+plots <- levels(factor(data3b_2025$plotID))
+
+CI.B_list <- list()
+
+for (i in plots){
+  
+  plot_i <- filter(data3b_2025, plotID==i) 
+  
+  inv_i <- read_inv(
+    inv_source = plot_i,
+    dbh = D,
+    height = H,
+    dbh_unit = "cm", 
+    height_unit = "m", 
+    keep_rest = TRUE,
+    verbose = FALSE)
+  
+  
+  targets_tree <- define_target(
+    inv = inv_i, 
+    target_source = (inv_i$interior_tree=="yes")
+  ) 
+  
+  CH_B <- compete_inv(inv_source = targets_tree, radius = 0.5, method = c("CI_Braathe_het","CI_Braathe_con","CI_Braathe"))
+  
+  B_index <- CH_B[,c(9:11,13,15,1:5,18,19,6:8)] %>% as.data.frame()
+  
+  CI.B_list[[i]] <- B_index 
+  
+}
+
+CI.Braathe <- do.call(rbind, CI.B_list)
+
+```
+
+### Competition indices - visualization
+
+We compiled all the competition indices in one data frame:
+
+```{r}
+#| echo: true
+#| message: false
+comp.ind <- list(neighbor.count,DW.neigh.count,CI.Braathe,CI.Hegyi) %>% reduce(full_join)
+head(comp.ind[,c(1,6,14:21)] )
+
+```
+
+#### Competition indices across patterns:
+
+```{r}
+#| echo: false
+
+ci_palette <- c("Num.neigh"="#D5C67A","Dw.num.neigh"="#06a77d","Hegyi"="#33658A","Braathe"="#2F4858")
+
+sum_comp.ind2 <- comp.ind %>%   
+  group_by(pattern) %>%
+  summarise(
+    CI_mean = mean(CI_NC),
+    CI_se = sd(CI_NC) / sqrt(n()),
+    .groups = "drop"
+  )
+
+sum_comp.ind2.2 <- comp.ind %>%   
+  group_by(pattern) %>%
+  summarise(
+    CI_mean = mean(CI_DW),
+    CI_se = sd(CI_DW) / sqrt(n()),
+    .groups = "drop"
+  )
+
+sum_comp.ind2.3 <- comp.ind %>%   
+  group_by(pattern) %>%
+  summarise(
+    CI_mean = mean(CI_Hegyi),
+    CI_se = sd(CI_Hegyi) / sqrt(n()),
+    .groups = "drop"
+  )
+
+sum_comp.ind2.4 <- comp.ind %>%   
+  group_by(pattern) %>%
+  summarise(
+    CI_mean = mean(CI_Braathe),
+    CI_se = sd(CI_Braathe) / sqrt(n()),
+    .groups = "drop"
+  )
+
+
+sum_comp.ind2 <- rbind(sum_comp.ind2,sum_comp.ind2.2,sum_comp.ind2.3,sum_comp.ind2.4)
+
+sum_comp.ind2$comp.ind <- factor(c(rep("Num.neigh",3), rep("Dw.num.neigh",3),rep("Hegyi",3),rep("Braathe",3)))
+
+
+ggplot(data = sum_comp.ind2, aes(x = fct_relevel(pattern, c("Reg", "Rand", "Com")), y = CI_mean, fill=fct_relevel(comp.ind,c("Num.neigh","Dw.num.neigh","Hegyi","Braathe"))))+
+  geom_bar(stat = "identity", position = position_dodge(width = 0.8), width = 0.8)+
+  # geom_errorbar(aes(ymin=CI_mean-CI_se, ymax = CI_mean+CI_se), linewidth = 0.5,width=0.2, position = position_dodge(width = 0.4))+
+  geom_hline(yintercept = 0, color = "black", linewidth = 0.5) +  
+  scale_fill_manual(values=ci_palette)+
+  labs(y = "Mean", x = "Pattern", fill= "Competition index") +
+  theme_light(base_size = 12) +
+  theme(panel.grid.major = element_blank(),   
+        panel.grid.minor = element_blank(), 
+        legend.title = element_text(size = 12, face = "bold"),
+        strip.text.x=element_text(margin= margin(t=0.1,b=0.1,unit="cm"),size = 12,color = "black"),
+        strip.text.y=element_text(margin= margin(r=0.1,l=0.1,unit="cm"),size = 12,color = "black"),
+        axis.title = element_text(size = 12),
+        legend.position = "bottom")
+
+
+```
+
+#### Competition indices across species and patterns:
+
+```{r}
+#| echo: false
+
+ci_palette <- c("Num.neigh"="#D5C67A","Dw.num.neigh"="#06a77d","Hegyi"="#33658A","Braathe"="#2F4858")
+
+sum_comp.ind3 <- comp.ind %>%   
+  group_by(species, pattern) %>%
+  summarise(
+    CI_mean = mean(CI_NC),
+    CI_se = sd(CI_NC) / sqrt(n()),
+    .groups = "drop"
+  )
+
+sum_comp.ind3.2 <- comp.ind %>%   
+  group_by(species, pattern) %>%
+  summarise(
+    CI_mean = mean(CI_DW),
+    CI_se = sd(CI_DW) / sqrt(n()),
+    .groups = "drop"
+  )
+
+sum_comp.ind3.3 <- comp.ind %>%   
+  group_by(species, pattern) %>%
+  summarise(
+    CI_mean = mean(CI_Hegyi),
+    CI_se = sd(CI_Hegyi) / sqrt(n()),
+    .groups = "drop"
+  )
+
+sum_comp.ind3.4 <- comp.ind %>%   
+  group_by(species, pattern) %>%
+  summarise(
+    CI_mean = mean(CI_Braathe),
+    CI_se = sd(CI_Braathe) / sqrt(n()),
+    .groups = "drop"
+  )
+
+
+sum_comp.ind3 <- rbind(sum_comp.ind3,sum_comp.ind3.2,sum_comp.ind3.3,sum_comp.ind3.4)
+
+sum_comp.ind3$comp.ind <- factor(c(rep("Num.neigh",12), rep("Dw.num.neigh",12),rep("Hegyi",12),rep("Braathe",12)))
+
+
+ggplot(data = sum_comp.ind3, aes(x = fct_relevel(pattern, c("Reg", "Rand", "Com")), y = CI_mean, fill=fct_relevel(comp.ind,c("Num.neigh","Dw.num.neigh","Hegyi","Braathe"))))+
+  geom_bar(stat = "identity", position = position_dodge(width = 0.8), width = 0.8)+
+  geom_errorbar(aes(ymin=CI_mean-CI_se, ymax = CI_mean+CI_se), linewidth = 0.5,width=0.2, position = position_dodge(width = 0.8))+
+  geom_hline(yintercept = 0, color = "black", linewidth = 0.5) +  
+  facet_wrap(~  fct_relevel(species, c("LALA", "QURU", "PIGL", "ACSA")),scales="free_x",  ncol = 2)+
+  scale_fill_manual(values=ci_palette)+
+  labs(y = "Mean", x = "Pattern", fill= "Competition index") +
+  theme_light(base_size = 12) +
+  theme(panel.grid.major = element_blank(),   
+        panel.grid.minor = element_blank(), 
+        legend.title = element_text(size = 12, face = "bold"),
+        strip.text.x=element_text(margin= margin(t=0.1,b=0.1,unit="cm"),size = 10,color = "black"),
+        strip.text.y=element_text(margin= margin(r=0.1,l=0.1,unit="cm"),size = 10,color = "black"),
+        axis.title = element_text(size = 12),
+        legend.position = "bottom")
+
+
+```
+
+#### Changes in competition indices along species richness gradient by species:
+
+```{r}
+#| echo: false
+#| message: false
+
+ci_palette <- c("Num.neigh"="#D5C67A","Dw.num.neigh"="#06a77d","Hegyi"="#33658A","Braathe"="#2F4858")
+
+interior_trees <- filter(data3b_2025, interior_tree=="yes")
+comp.ind$species.richness <- as.factor(interior_trees$composition)
+comp.ind$species.richness <- fct_recode(comp.ind$species.richness,"1 Species"="Mono")
+
+sum_comp.ind4 <- comp.ind %>%   
+  group_by(species,species.richness, pattern) %>%
+  summarise(
+    CI_mean = mean(CI_NC),
+    CI_se = sd(CI_NC) / sqrt(n()),
+    .groups = "drop"
+  )
+
+sum_comp.ind4.2 <- comp.ind %>%   
+  group_by(species,species.richness, pattern) %>%
+  summarise(
+    CI_mean = mean(CI_DW),
+    CI_se = sd(CI_DW) / sqrt(n()),
+    .groups = "drop"
+  )
+
+sum_comp.ind4.3 <- comp.ind %>%   
+  group_by(species,species.richness, pattern) %>%
+  summarise(
+    CI_mean = mean(CI_Hegyi),
+    CI_se = sd(CI_Hegyi) / sqrt(n()),
+    .groups = "drop"
+  )
+
+sum_comp.ind4.4 <- comp.ind %>%   
+  group_by(species,species.richness, pattern) %>%
+  summarise(
+    CI_mean = mean(CI_Braathe),
+    CI_se = sd(CI_Braathe) / sqrt(n()),
+    .groups = "drop"
+  )
+
+
+sum_comp.ind4 <- rbind(sum_comp.ind4,sum_comp.ind4.2,sum_comp.ind4.3,sum_comp.ind4.4)
+
+sum_comp.ind4$comp.ind <- factor(c(rep("Num.neigh",36), rep("Dw.num.neigh",36),rep("Hegyi",36),rep("Braathe",36)))
+
+
+ggplot(data = sum_comp.ind4, aes(x = fct_relevel(species.richness,c("1 Species","2 Species","4 Species")), y = CI_mean, fill=fct_relevel(comp.ind,c("Num.neigh","Dw.num.neigh","Hegyi","Braathe"))))+
+  geom_bar(stat = "identity", position = position_dodge(width = 0.8), width = 0.8)+
+  geom_errorbar(aes(ymin=CI_mean-CI_se, ymax = CI_mean+CI_se), linewidth = 0.5,width=0.2, position = position_dodge(width = 0.8))+
+  geom_hline(yintercept = 0, color = "black", linewidth = 0.5) +  
+  facet_grid(scales="free_y",cols=vars(fct_relevel(pattern, c("Reg", "Rand", "Com"))),rows=vars(fct_relevel(species, c("LALA", "QURU", "PIGL", "ACSA"))))+
+  scale_fill_manual(values=ci_palette)+
+  labs(y = "Mean", x = "Pattern", fill= "Competition index") +
+  theme_light(base_size = 12) +
+  theme(panel.grid.major = element_blank(),   
+        panel.grid.minor = element_blank(), 
+        legend.title = element_text(size = 12, face = "bold"),
+        strip.text.x=element_text(margin= margin(t=0.1,b=0.1,unit="cm"),size = 10,color = "black"),
+        strip.text.y=element_text(margin= margin(r=0.1,l=0.1,unit="cm"),size = 10,color = "black"),
+        axis.title = element_text(size = 12),
+        legend.position = "bottom")
 ```
 
 ## Competition effect on tree growth
 
-To calculate the competition effect on tree growth, we used individual stem biomass as measured in 2025 in the random and complex pattern. we excluded the regular pattern since competition is the same for every within this pattern.
+To explore the competition effect on tree growth, we used individual stem biomass as measured in 2025 as a cummulative growth proxy. Here we plot stem biomass as a function of neighbor count index:
 
 ```{r}
 #| echo: true
 
-exp3b_2025 <- filter(exp3b, year=="2025") 
-exp3b_2025 <- filter(exp3b_2025, !pattern=="Reg")
-
-ggplot(exp3b_2025, aes(x=neigh_50, y=SB, colour = pattern))+
+ggplot(comp.ind, aes(x=CI_NC, y=SB, colour = pattern))+
   geom_point( size=2.5, )+
   labs(y="stem biomass (kg)",x="N. of neighbors (50 cm)")+
   guides(colour = guide_legend(title = "Pattern"))+
@@ -131,7 +568,7 @@ It's important to clarify that here we're using monocultures and mixtures data t
 ```{r}
 #| echo: true
 
-ggplot(filter(exp3b_2025, composition=="Mono"), aes(x=neigh_50, y=SB, colour = pattern))+
+ggplot(filter(comp.ind, species.richness=="1 Species"), aes(x=CI_NC, y=SB, colour = pattern))+
   geom_point( size=2.5)+
   facet_wrap(~ fct_relevel(species, c("LALA", "QURU", "ACSA", "PIGL")), scales="free_y",nrow = 2)+
   labs(y="stem biomass (kg)",x="N. of neighbors (50 cm)")+
@@ -142,12 +579,12 @@ ggplot(filter(exp3b_2025, composition=="Mono"), aes(x=neigh_50, y=SB, colour = p
         legend.title = element_text(size = 12, face = "bold"))
 ```
 
-### *Mixtures*
+### Mixtures
 
 ```{r}
 #| echo: true
 
-ggplot(filter(exp3b_2025, !composition=="Mono"), aes(x=neigh_50, y=SB, colour = pattern))+
+ggplot(filter(comp.ind, !species.richness=="1 Species"), aes(x=CI_NC, y=SB, colour = pattern))+
   geom_point( size=2.5)+
   facet_wrap(~ fct_relevel(species, c("LALA", "QURU", "ACSA", "PIGL")), scales="free_y",nrow = 2)+
   labs(y="stem biomass (kg)",x="N. of neighbors (50 cm)")+
@@ -158,96 +595,20 @@ ggplot(filter(exp3b_2025, !composition=="Mono"), aes(x=neigh_50, y=SB, colour = 
         legend.title = element_text(size = 12, face = "bold"))
 ```
 
-### Effect by species
+The differences are not clear, since we're using individuals growing in all mixtures. Let's compare the growth of each species by mixtures and pattern.
 
-The differences are not clear, since we're using individuals growing in all mixtures. Let's compare the growth of each species by species richness and pattern.
-
-#### *Larix laricina*
-
-```{r}
-#| echo: true
-#| message: false
-
-lala_2025 <- filter(exp3b_2025, species=="LALA")
-
-ggplot(lala_2025, aes(x=neigh_50, y=SB))+
-  geom_point( colour = "blue",size=1.5)+
-  geom_smooth(method = "lm")+
-  facet_grid(cols=vars(pattern),rows=vars(fct_relevel(composition, c("Mono", "2 Species", "4 Species"))))+
-  labs(y="stem biomass (kg)",x="N. of neighbors (50 cm)")+
-  theme_light(base_size = 10) +
-  theme(title = element_text(size=14,face = "italic"),strip.text = element_text(size = 12, face = "bold"),
-        axis.title = element_text(size = 11, face = "bold"),
-        legend.title = element_text(size = 12, face = "bold"))
-```
-
-#### *Quercus rubra*
-
-```{r}
-#| echo: true
-#| message: false
-quru_2025 <- filter(exp3b_2025, species=="QURU")
-
-ggplot(quru_2025, aes(x=neigh_50, y=SB))+
-  geom_point( colour = "blue",size=1.5)+
-  geom_smooth(method = "lm")+
-  facet_grid(rows=vars(pattern),cols=vars(fct_relevel(composition, c("Mono", "2 Species", "4 Species"))))+
-  labs(y="stem biomass (kg)",x="N. of neighbors (50 cm)")+
-  theme_light(base_size = 10) +
-  theme(title = element_text(size=14,face = "italic"),strip.text = element_text(size = 12, face = "bold"),
-        axis.title = element_text(size = 11, face = "bold"),
-        legend.title = element_text(size = 12, face = "bold"))
-```
-
-#### *Picea glauca*
-
-```{r}
-#| echo: true
-#| message: false
-  pigl_2025 <- filter(exp3b_2025, species=="PIGL")
-
-ggplot(pigl_2025, aes(x=neigh_50, y=SB))+
-  geom_point( colour = "blue",size=1.5)+
-  geom_smooth(method = "lm")+
-  facet_grid(cols=vars(pattern),rows=vars(fct_relevel(composition, c("Mono", "2 Species", "4 Species"))))+
-  labs(y="stem biomass (kg)",x="N. of neighbors (50 cm)")+
-  theme_light(base_size = 10) +
-  theme(title = element_text(size=14,face = "italic"),strip.text = element_text(size = 12, face = "bold"),
-        axis.title = element_text(size = 11, face = "bold"),
-        legend.title = element_text(size = 12, face = "bold"))
-```
-
-#### *Acer saccharum*
-
-```{r}
-#| echo: true
-#| message: false
-
-acsa_2025 <- filter(exp3b_2025, species=="ACSA")
-
-ggplot(acsa_2025, aes(x=neigh_50, y=SB))+
-  geom_point( colour = "blue",size=1.5)+
-  geom_smooth(method = "lm")+
-  facet_grid(cols=vars(pattern),rows=vars(fct_relevel(composition, c("Mono", "2 Species", "4 Species"))))+
-  labs(y="stem biomass (kg)",x="N. of neighbors (50 cm)")+
-  theme_light(base_size = 10) +
-  theme(title = element_text(size=14,face = "italic"),strip.text = element_text(size = 12, face = "bold"),
-        axis.title = element_text(size = 11, face = "bold"),
-        legend.title = element_text(size = 12, face = "bold"))
-
-```
-
-### Effect by mixture
-
-Now let's compare the growth of each species by mixture and pattern.
+### Effect of competition on species growth by mixtures
 
 ```{r}
 #| message: false
 #| include: false
 
-compgrowth <- function(data,mixture){
+compgrowth <- function(data, mixture, index, x.lab=index){
   
+
+  data$CI.i <- data[,index]
   data.i <- filter(data,pool_sp==mixture)
+  
   sp <- levels(factor(data.i$species))
   sp_color <- c("LALA"="#ADD062","PIGL"="#3DB866","ACSA"="#FF9B70","QURU"="#F15589")
   
@@ -259,13 +620,13 @@ compgrowth <- function(data,mixture){
   
   data.j <- rbind(data.i, data.x, data.y)
   
-  plot.x <- ggplot(data= data.j, aes(x=neigh_50, y=SB, colour=species))+
+  plot.x <- ggplot(data= data.j, aes(x=CI.i, y=SB, colour=species))+
     geom_point(size=1.5)+
     geom_smooth(method = "lm")+
     scale_color_manual(values=sp_color)+
    # scale_fill_manual(values=sp_color)+
     facet_grid(rows=vars(pattern),cols=vars(fct_relevel(pool_sp, c(sp[1], sp[2], mixture))))+
-    labs(y="stem biomass (kg)",x="N. of neighbors (50 cm)")+
+    labs(y="stem biomass (kg)",x=x.lab)+
     theme_light(base_size = 10) +
     theme(legend.position = "bottom",title = element_text(size=12,face = "italic"),strip.text = element_text(size = 10, face = "bold"),
           axis.title = element_text(size = 11, face = "bold"),
@@ -283,13 +644,13 @@ compgrowth <- function(data,mixture){
     data.j <- rbind(data.i,data.w, data.x, data.y, data.z)
     
     
-    plot.x <- ggplot(data= data.j, aes(x=neigh_50, y=SB, colour=species))+
+    plot.x <- ggplot(data= data.j, aes(x=CI.i, y=SB, colour=species))+
       geom_point(size=1.5)+
       geom_smooth(method = "lm")+
       scale_color_manual(values=sp_color)+
       # scale_fill_manual(values=sp_color)+
       facet_grid(rows=vars(pattern),cols=vars(fct_relevel(pool_sp, c(sp[1], sp[2],sp[3], sp[4], mixture))))+
-      labs(y="stem biomass (kg)",x="N. of neighbors (50 cm)")+
+      labs(y="stem biomass (kg)",x=x.lab)+
       theme_light(base_size = 10) +
       theme(legend.position = "bottom",title = element_text(size=12,face = "italic"),strip.text = element_text(size = 10, face = "bold"),
             axis.title = element_text(size = 11, face = "bold"),
@@ -306,7 +667,7 @@ compgrowth <- function(data,mixture){
 ```{r}
 #| echo: false
 #| message: false
-compgrowth(data=exp3b_2025,mixture = "LALA/QURU")
+compgrowth(data=comp.ind,mixture = "LALA/QURU", index = "CI_NC", x.lab = "Num.neigh")
 ```
 
 #### *Larix laricina - Picea glauca*
@@ -315,7 +676,7 @@ compgrowth(data=exp3b_2025,mixture = "LALA/QURU")
 #| echo: false
 #| message: false
 
-compgrowth(data=exp3b_2025,mixture = "PIGL/LALA")
+compgrowth(data=comp.ind,mixture = "PIGL/LALA", index = "CI_NC", x.lab = "Num.neigh")
 ```
 
 #### *Picea glauca - Quercus rubra*
@@ -324,7 +685,7 @@ compgrowth(data=exp3b_2025,mixture = "PIGL/LALA")
 #| echo: false
 #| message: false
 
-compgrowth(data=exp3b_2025,mixture = "PIGL/QURU")
+compgrowth(data=comp.ind,mixture = "PIGL/QURU", index = "CI_NC", x.lab = "Num.neigh")
 ```
 
 #### *Acer saccharum - Picea glauca*
@@ -333,16 +694,17 @@ compgrowth(data=exp3b_2025,mixture = "PIGL/QURU")
 #| echo: false
 #| message: false
 
-compgrowth(data=exp3b_2025,mixture = "PIGL/ACSA")
+compgrowth(data=comp.ind,mixture = "PIGL/ACSA", index = "CI_NC", x.lab = "Num.neigh")
 ```
 
-#### *Acer saccharum - Picea glauca*
+#### *Acer saccharum - Quercus rubra*
 
 ```{r}
 #| echo: false
 #| message: false
 
-compgrowth(data=exp3b_2025,mixture = "QURU/ACSA")
+compgrowth(data=comp.ind,mixture = "QURU/ACSA", index = "CI_NC", x.lab = "Num.neigh")
+
 ```
 
 #### Four-species mixture
@@ -350,8 +712,9 @@ compgrowth(data=exp3b_2025,mixture = "QURU/ACSA")
 ```{r}
 #| echo: false
 #| message: false
+#| 
+compgrowth(data=comp.ind,mixture = "4SP", index = "CI_NC", x.lab = "Num.neigh")
 
-compgrowth(data=exp3b_2025,mixture = "4SP")
 ```
 
 ## Expected growth and survival vs observed growth and survival
@@ -492,7 +855,6 @@ densize_y<-function(pre_ab,fin_ab,yield, Y, treat){
   
 }
 
-
 ```
 
 ```{r}
@@ -518,7 +880,7 @@ densize.sp <- densize.sp[c(13,1:12)]
 #densize_sp$SE <- densize_sp$size_SE+densize_sp$dens_SE
 ```
 
-### Efffect by mixture
+### Effect by mixture
 
 Now, we want to know the size- and density-mediated diversity effects by species under different mixtures and patterns. Then we'll plot the results over time for each mixture.
 
