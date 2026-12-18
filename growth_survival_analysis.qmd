@@ -612,7 +612,58 @@ compgrowth <- function(data, mixture, index, x.lab=index){
   sp <- levels(factor(data.i$species))
   sp_color <- c("LALA"="#ADD062","PIGL"="#3DB866","ACSA"="#FF9B70","QURU"="#F15589")
   
-  
+  if(index=="CI_Hegyi"|| index=="CI_Braathe"){
+    
+    
+    if (length(sp)==2){
+      
+      data.x <- filter(data, pool_sp==sp[1])
+      data.y <- filter(data, pool_sp==sp[2])
+      
+      data.j <- rbind(data.i, data.x, data.y)
+      
+      plot.x <- ggplot(data= data.j, aes(x=CI.i, y=SB, colour=species))+
+        geom_point(size=1.5)+
+        geom_smooth(method = "lm")+
+        scale_color_manual(values=sp_color)+
+        # scale_fill_manual(values=sp_color)+
+        facet_grid(scales = "free",rows=vars(pattern),cols=vars(fct_relevel(pool_sp, c(sp[1], sp[2], mixture))))+
+        labs(y="stem biomass (kg)",x=x.lab)+
+        theme_light(base_size = 10) +
+        theme(legend.position = "bottom",title = element_text(size=12,face = "italic"),strip.text = element_text(size = 10, face = "bold"),
+              axis.title = element_text(size = 11, face = "bold"),
+              legend.title = element_text(size = 12, face = "bold"))
+      
+      
+      return(plot.x)
+      
+    } else{
+      data.w <- filter(data,pool_sp==sp[1])
+      data.x <- filter(data, pool_sp==sp[2])
+      data.y <- filter(data, pool_sp==sp[3])
+      data.z <- filter(data, pool_sp==sp[4])
+      
+      data.j <- rbind(data.i,data.w, data.x, data.y, data.z)
+      
+      
+      plot.x <- ggplot(data= data.j, aes(x=CI.i, y=SB, colour=species))+
+        geom_point(size=1.5)+
+        geom_smooth(method = "lm")+
+        scale_color_manual(values=sp_color)+
+        # scale_fill_manual(values=sp_color)+
+        facet_grid(scales = "free",rows=vars(pattern),cols=vars(fct_relevel(pool_sp, c(sp[1], sp[2],sp[3], sp[4], mixture))))+
+        labs(y="stem biomass (kg)",x=x.lab)+
+        theme_light(base_size = 10) +
+        theme(legend.position = "bottom",title = element_text(size=12,face = "italic"),strip.text = element_text(size = 10, face = "bold"),
+              axis.title = element_text(size = 11, face = "bold"),
+              legend.title = element_text(size = 12, face = "bold"))
+      
+      return(plot.x)
+      
+    }
+    
+    
+  }else{
   if (length(sp)==2){
     
   data.x <- filter(data, pool_sp==sp[1])
@@ -658,8 +709,9 @@ compgrowth <- function(data, mixture, index, x.lab=index){
     
     return(plot.x)
     
-  }
-} 
+    }
+  } 
+}
 ```
 
 #### *Larix laricina - Quercus rubra*
@@ -668,6 +720,12 @@ compgrowth <- function(data, mixture, index, x.lab=index){
 #| echo: false
 #| message: false
 compgrowth(data=comp.ind,mixture = "LALA/QURU", index = "CI_NC", x.lab = "Num.neigh")
+
+compgrowth(data=comp.ind,mixture = "LALA/QURU", index = "CI_DW", x.lab = "DW.mum.neigh")
+
+compgrowth(data=comp.ind,mixture = "LALA/QURU", index = "CI_Hegyi", x.lab = "Hegyi index")
+
+compgrowth(data=comp.ind,mixture = "LALA/QURU", index = "CI_Braathe", x.lab = "Braathe index")
 ```
 
 #### *Larix laricina - Picea glauca*
@@ -677,6 +735,12 @@ compgrowth(data=comp.ind,mixture = "LALA/QURU", index = "CI_NC", x.lab = "Num.ne
 #| message: false
 
 compgrowth(data=comp.ind,mixture = "PIGL/LALA", index = "CI_NC", x.lab = "Num.neigh")
+
+compgrowth(data=comp.ind,mixture = "PIGL/LALA", index = "CI_DW", x.lab = "DW.mum.neigh")
+
+compgrowth(data=comp.ind,mixture = "PIGL/LALA", index = "CI_Hegyi", x.lab = "Hegyi index")
+
+compgrowth(data=comp.ind,mixture = "PIGL/LALA", index = "CI_Braathe", x.lab = "Braathe index")
 ```
 
 #### *Picea glauca - Quercus rubra*
@@ -686,6 +750,12 @@ compgrowth(data=comp.ind,mixture = "PIGL/LALA", index = "CI_NC", x.lab = "Num.ne
 #| message: false
 
 compgrowth(data=comp.ind,mixture = "PIGL/QURU", index = "CI_NC", x.lab = "Num.neigh")
+
+compgrowth(data=comp.ind,mixture = "PIGL/QURU", index = "CI_DW", x.lab = "DW.mum.neigh")
+
+compgrowth(data=comp.ind,mixture = "PIGL/QURU", index = "CI_Hegyi", x.lab = "Hegyi index")
+
+compgrowth(data=comp.ind,mixture = "PIGL/QURU", index = "CI_Braathe", x.lab = "Braathe index")
 ```
 
 #### *Acer saccharum - Picea glauca*
@@ -695,6 +765,12 @@ compgrowth(data=comp.ind,mixture = "PIGL/QURU", index = "CI_NC", x.lab = "Num.ne
 #| message: false
 
 compgrowth(data=comp.ind,mixture = "PIGL/ACSA", index = "CI_NC", x.lab = "Num.neigh")
+
+compgrowth(data=comp.ind,mixture = "PIGL/ACSA", index = "CI_DW", x.lab = "DW.mum.neigh")
+
+compgrowth(data=comp.ind,mixture = "PIGL/ACSA", index = "CI_Hegyi", x.lab = "Hegyi index")
+
+compgrowth(data=comp.ind,mixture = "PIGL/ACSA", index = "CI_Braathe", x.lab = "Braathe index")
 ```
 
 #### *Acer saccharum - Quercus rubra*
@@ -705,6 +781,11 @@ compgrowth(data=comp.ind,mixture = "PIGL/ACSA", index = "CI_NC", x.lab = "Num.ne
 
 compgrowth(data=comp.ind,mixture = "QURU/ACSA", index = "CI_NC", x.lab = "Num.neigh")
 
+compgrowth(data=comp.ind,mixture = "QURU/ACSA", index = "CI_DW", x.lab = "DW.mum.neigh")
+
+compgrowth(data=comp.ind,mixture = "QURU/ACSA", index = "CI_Hegyi", x.lab = "Hegyi index")
+
+compgrowth(data=comp.ind,mixture = "QURU/ACSA", index = "CI_Braathe", x.lab = "Braathe index")
 ```
 
 #### Four-species mixture
@@ -715,6 +796,11 @@ compgrowth(data=comp.ind,mixture = "QURU/ACSA", index = "CI_NC", x.lab = "Num.ne
 #| 
 compgrowth(data=comp.ind,mixture = "4SP", index = "CI_NC", x.lab = "Num.neigh")
 
+compgrowth(data=comp.ind,mixture = "4SP", index = "CI_DW", x.lab = "DW.mum.neigh")
+
+compgrowth(data=comp.ind,mixture = "4SP", index = "CI_Hegyi", x.lab = "Hegyi index")
+
+compgrowth(data=comp.ind,mixture = "4SP", index = "CI_Braathe", x.lab = "Braathe index")
 ```
 
 ## Expected growth and survival vs observed growth and survival
