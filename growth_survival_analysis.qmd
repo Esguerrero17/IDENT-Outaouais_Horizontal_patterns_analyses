@@ -786,9 +786,9 @@ compgrowth(data=comp.ind,mixture = "PIGL/LALA", index = "CI_NC", x.lab = "Num.ne
 
 compgrowth(data=comp.ind,mixture = "PIGL/LALA", index = "CI_DW", x.lab = "DW.mum.neigh")
 
-compgrowth(data=comp.ind,mixture = "PIGL/LALA", index = "CI_Hegyi", x.lab = "Hegyi index")
+compgrowth(data=comp.ind,mixture = "PIGL/LALA", index = "CI_Hegyi", x.lab = "Log(Hegyi index)")
 
-compgrowth(data=comp.ind,mixture = "PIGL/LALA", index = "CI_Braathe", x.lab = "Braathe index")
+compgrowth(data=comp.ind,mixture = "PIGL/LALA", index = "CI_Braathe", x.lab = "Log(Braathe index)")
 ```
 
 #### *Picea glauca - Quercus rubra*
@@ -802,9 +802,9 @@ compgrowth(data=comp.ind,mixture = "PIGL/QURU", index = "CI_NC", x.lab = "Num.ne
 
 compgrowth(data=comp.ind,mixture = "PIGL/QURU", index = "CI_DW", x.lab = "DW.mum.neigh")
 
-compgrowth(data=comp.ind,mixture = "PIGL/QURU", index = "CI_Hegyi", x.lab = "Hegyi index")
+compgrowth(data=comp.ind,mixture = "PIGL/QURU", index = "CI_Hegyi", x.lab = "Log(Hegyi index)")
 
-compgrowth(data=comp.ind,mixture = "PIGL/QURU", index = "CI_Braathe", x.lab = "Braathe index")
+compgrowth(data=comp.ind,mixture = "PIGL/QURU", index = "CI_Braathe", x.lab = "Log(Braathe index)")
 ```
 
 #### *Acer saccharum - Picea glauca*
@@ -818,9 +818,9 @@ compgrowth(data=comp.ind,mixture = "PIGL/ACSA", index = "CI_NC", x.lab = "Num.ne
 
 compgrowth(data=comp.ind,mixture = "PIGL/ACSA", index = "CI_DW", x.lab = "DW.mum.neigh")
 
-compgrowth(data=comp.ind,mixture = "PIGL/ACSA", index = "CI_Hegyi", x.lab = "Hegyi index")
+compgrowth(data=comp.ind,mixture = "PIGL/ACSA", index = "CI_Hegyi", x.lab = "Log(Hegyi index)")
 
-compgrowth(data=comp.ind,mixture = "PIGL/ACSA", index = "CI_Braathe", x.lab = "Braathe index")
+compgrowth(data=comp.ind,mixture = "PIGL/ACSA", index = "CI_Braathe", x.lab = "Log(Braathe index)")
 ```
 
 #### *Acer saccharum - Quercus rubra*
@@ -834,9 +834,9 @@ compgrowth(data=comp.ind,mixture = "QURU/ACSA", index = "CI_NC", x.lab = "Num.ne
 
 compgrowth(data=comp.ind,mixture = "QURU/ACSA", index = "CI_DW", x.lab = "DW.mum.neigh")
 
-compgrowth(data=comp.ind,mixture = "QURU/ACSA", index = "CI_Hegyi", x.lab = "Hegyi index")
+compgrowth(data=comp.ind,mixture = "QURU/ACSA", index = "CI_Hegyi", x.lab = "Log(Hegyi index)")
 
-compgrowth(data=comp.ind,mixture = "QURU/ACSA", index = "CI_Braathe", x.lab = "Braathe index")
+compgrowth(data=comp.ind,mixture = "QURU/ACSA", index = "CI_Braathe", x.lab = "Log(Braathe index)")
 ```
 
 #### Four-species mixture
@@ -849,9 +849,9 @@ compgrowth(data=comp.ind,mixture = "4SP", index = "CI_NC", x.lab = "Num.neigh")
 
 compgrowth(data=comp.ind,mixture = "4SP", index = "CI_DW", x.lab = "DW.mum.neigh")
 
-compgrowth(data=comp.ind,mixture = "4SP", index = "CI_Hegyi", x.lab = "Hegyi index")
+compgrowth(data=comp.ind,mixture = "4SP", index = "CI_Hegyi", x.lab = "Log(Hegyi index)")
 
-compgrowth(data=comp.ind,mixture = "4SP", index = "CI_Braathe", x.lab = "Braathe index")
+compgrowth(data=comp.ind,mixture = "4SP", index = "CI_Braathe", x.lab = "Log(Braathe index)")
 ```
 
 ## Expected growth and survival vs observed growth and survival
