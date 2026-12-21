@@ -1,8 +1,11 @@
 ---
 title: "Growth_survival_analysis"
 author: "Sebastian Guerrero"
-format: html
-embed-resources: true
+format: 
+  html:
+    fig-width: 12
+    fig-height: 8
+    embed-resources: true
 toc: true
 editor: visual
 ---
@@ -359,16 +362,18 @@ CI.Braathe <- do.call(rbind, CI.B_list)
 
 ### Competition indices - visualization
 
-We compiled all the competition indices in one data frame. We then remove possible outliers in the competition indices analyzing species by species.
+We compiled all the competition indices in one data frame. We then remove possible outliers in the competition indices analyzing species by species. Finally we explored how competition indices varied across patterns, by species across patterns and by species across patterns along the species richness gradient.
 
 ```{r}
 #| echo: true
 #| message: false
+#| 
 comp.ind <- list(neighbor.count,DW.neigh.count,CI.Braathe,CI.Hegyi) %>% reduce(full_join)
 
 interior_trees <- filter(data3b_2025, interior_tree=="yes")
 comp.ind$species.richness <- as.factor(interior_trees$composition)
 comp.ind$species.richness <- fct_recode(comp.ind$species.richness,"1 Species"="Mono")
+comp.ind$plot.type <- as.factor(interior_trees$composition) %>% fct_recode("Monoculture"="Mono", "Mixture"= "2 Species", "Mixture"="4 Species")
 
 head(comp.ind[,c(1,6,14:21)])
 
@@ -585,12 +590,129 @@ ggplot(data = sum_comp.ind4, aes(x = fct_relevel(species.richness,c("1 Species",
         legend.position = "bottom")
 ```
 
+### Number of trees by competition level
+
+Here we defined three categories of competition: low, medium and high. Due to the many zero values across indices, the used classification method consider zero-values as low competition, positive values under the median of non-zero observations as medium competition, and values over the median as high competition. Then we counted the number of trees per species facing each level of competition when growing in monocultures and mixtures.
+
+#### Monocultures
+
+```{r}
+#| echo: false
+#| message: false
+#| warning: false
+
+class_count <- function(x) {
+  
+  med <- median(x[x > 0], na.rm = TRUE)
+  
+  case_when(
+    is.na(x) ~ NA_character_,
+    x == 0 ~ "Low",
+    x <= med ~ "Medium",
+    x > med ~ "High"
+  )
+}
+
+comp.ind.2 <- comp.ind %>% mutate(
+  across(
+    c(CI_NC, CI_DW, CI_Hegyi, CI_Braathe),
+    ~{
+      class_count(.x)
+      
+    },
+    .names = "{.col}_category"
+)
+)
+
+  category_counts <- comp.ind.2 %>%
+    select(
+      pattern,
+      species,
+      plot.type,
+      ends_with("_category")
+      ) %>%
+    pivot_longer(
+      cols = ends_with("_category"),
+      names_to = "Index",
+      values_to = "Competition"
+    ) %>%
+    group_by(pattern, species,plot.type,Index, Competition) %>%
+    summarise(
+      n=n(),
+      .groups = "drop"
+    ) %>% 
+    group_by(pattern,species, plot.type, Index) %>% 
+    mutate(
+      Percentage = 100 * n / sum(n)
+    )
+
+  category_counts2 <- category_counts %>%  
+    ungroup() %>% 
+    complete(
+      pattern,
+      species, 
+      plot.type,
+      Index, 
+      Competition=c("Low", "Medium", "High"),
+      fill = list(
+        n = 0,
+        Percentage = 0
+      )
+    )
+  
+  
+category_counts2$Index <- as.factor(category_counts2$Index) %>% fct_recode("CI_NC"="CI_NC_category","CI_DW"="CI_DW_category","CI_Hegyi"="CI_Hegyi_category", "CI_Braathe"="CI_Braathe_category") 
+  
+comp_color <- c(  "Low" = "#8FC5A8",
+                  "Medium" = "#EBC46F",
+                  "High" = "#D99191")
+
+
+
+ggplot(data = filter(category_counts2, !plot.type=="Mixture"), aes(x= fct_relevel(pattern, c("Reg", "Rand", "Com")), y = Percentage, fill=fct_relevel(Competition,c("Low","Medium","High"))))+
+    geom_bar(stat = "identity", position = position_dodge(width = 0.8), width = 0.8)+
+    facet_grid(rows=vars(fct_relevel(Index, c("CI_NC", "CI_DW", "CI_Hegyi", "CI_Braathe"))),cols=vars(fct_relevel(species,c("LALA","QURU","PIGL", "ACSA"))))+
+    scale_fill_manual(values=comp_color)+
+    labs(y = "Percentage", x = "Pattern", fill= "Level of competition") +
+    theme_light(base_size = 12) +
+    theme(panel.grid.major = element_blank(),   
+          panel.grid.minor = element_blank(), 
+          legend.title = element_text(size = 12, face = "bold"),
+          strip.text.x=element_text(margin= margin(t=0.1,b=0.1,unit="cm"),size = 10,color = "black"),
+          strip.text.y=element_text(margin= margin(r=0.1,l=0.1,unit="cm"),size = 10,color = "black"),
+          axis.title = element_text(size = 12),
+          legend.position = "bottom")   
+```
+
+#### Mixtures
+
+```{r}
+#| echo: false
+#| message: false
+#| warning: false
+
+ggplot(data = filter(category_counts2, plot.type=="Mixture"), aes(x= fct_relevel(pattern, c("Reg", "Rand", "Com")), y = Percentage, fill=fct_relevel(Competition,c("Low","Medium","High"))))+
+  geom_bar(stat = "identity", position = position_dodge(width = 0.8), width = 0.8)+
+  facet_grid(rows=vars(fct_relevel(Index, c("CI_NC", "CI_DW", "CI_Hegyi", "CI_Braathe"))),cols=vars(fct_relevel(species,c("LALA","QURU","PIGL", "ACSA"))))+
+  scale_fill_manual(values=comp_color)+
+  labs(y = "Percentage", x = "Pattern", fill= "Level of competition") +
+  theme_light(base_size = 12) +
+  theme(panel.grid.major = element_blank(),   
+        panel.grid.minor = element_blank(), 
+        legend.title = element_text(size = 12, face = "bold"),
+        strip.text.x=element_text(margin= margin(t=0.1,b=0.1,unit="cm"),size = 10,color = "black"),
+        strip.text.y=element_text(margin= margin(r=0.1,l=0.1,unit="cm"),size = 10,color = "black"),
+        axis.title = element_text(size = 12),
+        legend.position = "bottom")   
+
+```
+
 ## Competition effect on tree growth
 
 To explore the competition effect on tree growth, we used the relative growth of stem biomass as a growth proxy. Here we plot stem biomass as a function of neighbor count index:
 
 ```{r}
-#| echo: true
+#| echo: false
 
 ggplot(comp.ind, aes(x=CI_NC, y=SB, colour = pattern))+
   geom_point( size=2.5, )+
@@ -608,7 +730,7 @@ It's important to clarify that here we're using monocultures and mixtures data t
 ### Monocultures
 
 ```{r}
-#| echo: true
+#| echo: false
 
 ggplot(filter(comp.ind, species.richness=="1 Species"), aes(x=CI_NC, y=SB, colour = pattern))+
   geom_point( size=2.5)+
@@ -641,7 +763,132 @@ ggplot(filter(comp.ind, !species.richness=="1 Species"), aes(x=CI_NC, y=SB, colo
 
 The differences are not clear, since we're using individuals growing in all mixtures. Let's compare the growth of each species by mixtures and pattern.
 
-### Effect of competition on species growth by mixtures
+### Competition effect on species growth
+
+```{r}
+#| message: false
+#| include: false
+
+compgrowth.sp <- function(data, sp, index, x.lab=index){
+  data$CI.i <- (data[,index])
+  
+  patterns_color <- c("Reg"="#FCAB10","Rand"="#06a77d","Com"="#33658A")
+  
+  if(index=="CI_Hegyi"|| index=="CI_Braathe"){
+ 
+      data.x <- filter(data, pool_sp==sp)
+      data.y <-  filter(data, !pool_sp==sp) %>% filter(species==sp)
+      
+      data.j <- rbind(data.x, data.y)
+      
+      plot.x <-   ggplot(data= data.j, aes(x=log1p(CI.i), y=RGR, color=pattern, fill=pattern))+
+        geom_point(size=1.5)+
+        geom_smooth(method = "lm")+
+        scale_color_manual(values=patterns_color)+
+         scale_fill_manual(values=patterns_color)+
+        facet_grid(cols=vars(fct_relevel(plot.type, c("Monoculture","Mixture"))))+
+        labs(y="RGR (kg kg⁻¹ year ⁻¹)",x=x.lab)+
+        theme_light(base_size = 10) +
+        theme(legend.position = "bottom",title = element_text(size=12,face = "italic"),strip.text = element_text(size = 10, face = "bold"),
+              axis.title = element_text(size = 11, face = "bold"),
+              legend.title = element_text(size = 12, face = "bold"))
+      
+      
+      return(plot.x)
+      
+  }else{
+    
+    data.x <- filter(data, pool_sp==sp)
+    data.y <-  filter(data, !pool_sp==sp) %>% filter(species==sp)
+    
+    data.j <- rbind(data.x, data.y)
+    
+    plot.x <- ggplot(data= data.j, aes(x=CI.i, y=RGR, colour=pattern, fill=pattern))+
+      geom_point(size=1.5)+
+      geom_smooth(method = "lm")+
+      scale_color_manual(values=patterns_color)+
+      scale_fill_manual(values=patterns_color)+
+      facet_grid(cols=vars(fct_relevel(plot.type, c("Monoculture","Mixture"))))+
+      labs(y="RGR (kg kg⁻¹ year ⁻¹)",x=x.lab)+
+      theme_light(base_size = 10) +
+      theme(legend.position = "bottom",title = element_text(size=12,face = "italic"),strip.text = element_text(size = 10, face = "bold"),
+            axis.title = element_text(size = 11, face = "bold"),
+            legend.title = element_text(size = 12, face = "bold"))
+      
+      return(plot.x)
+  } 
+}
+
+```
+
+#### *Larix laricina* 
+
+```{r}
+#| echo: false
+#| message: false
+
+ggarrange(
+  compgrowth.sp(data=comp.ind, sp = "LALA", index = "CI_NC", x.lab = "Number.neigh"),
+  
+  compgrowth.sp(data=comp.ind, sp = "LALA", index = "CI_DW", x.lab = "DW.mum.neigh"),  
+  compgrowth.sp(data=comp.ind, sp = "LALA", index = "CI_Hegyi", x.lab = "Log(Hegyi index)"), 
+  compgrowth.sp(data=comp.ind, sp = "LALA", index = "CI_Braathe", x.lab = "Log(Braathe index)"), common.legend = T, legend = "bottom"
+)
+
+```
+
+#### *Quercus rubra*
+
+```{r}
+#| echo: false
+#| message: false
+ 
+ggarrange(
+  compgrowth.sp(data=comp.ind, sp = "QURU", index = "CI_NC", x.lab = "Number.neigh"),
+  
+  compgrowth.sp(data=comp.ind, sp = "QURU", index = "CI_DW", x.lab = "DW.mum.neigh"),  
+  compgrowth.sp(data=comp.ind, sp = "QURU", index = "CI_Hegyi", x.lab = "Log(Hegyi index)"), 
+  compgrowth.sp(data=comp.ind, sp = "QURU", index = "CI_Braathe", x.lab = "Log(Braathe index)"), common.legend = T, legend = "bottom"
+)
+
+
+
+```
+
+#### *Picea glauca*
+
+```{r}
+#| echo: false
+#| message: false
+ggarrange(
+compgrowth.sp(data=comp.ind, sp = "PIGL", index = "CI_NC", x.lab = "Number.neigh"),
+
+compgrowth.sp(data=comp.ind, sp = "PIGL", index = "CI_DW", x.lab = "DW.mum.neigh"),  
+compgrowth.sp(data=comp.ind, sp = "PIGL", index = "CI_Hegyi", x.lab = "Log(Hegyi index)"), 
+compgrowth.sp(data=comp.ind, sp = "PIGL", index = "CI_Braathe", x.lab = "Log(Braathe index)"), common.legend = T, legend = "bottom"
+)
+
+```
+
+#### *Acer saccharum*
+
+```{r}
+#| echo: false
+#| message: false
+#| warning: false
+
+
+ggarrange(
+  compgrowth.sp(data=comp.ind, sp = "ACSA", index = "CI_NC", x.lab = "Number.neigh"),
+  
+  compgrowth.sp(data=comp.ind, sp = "ACSA", index = "CI_DW", x.lab = "DW.mum.neigh"),  
+  compgrowth.sp(data=comp.ind, sp = "ACSA", index = "CI_Hegyi", x.lab = "Log(Hegyi index)"), 
+  compgrowth.sp(data=comp.ind, sp = "ACSA", index = "CI_Braathe", x.lab = "Log(Braathe index)"), common.legend = T, legend = "bottom"
+)
+
+```
+
+### Competition effect on species growth by mixtures
 
 ```{r}
 #| message: false
@@ -766,9 +1013,6 @@ compgrowth <- function(data, mixture, index, x.lab=index){
 #| echo: false
 #| message: false
 #| warning: false
-compgrowth(data=comp.ind,mixture = "LALA/QURU", index = "CI_NC", x.lab = "Num.neigh")
-
-compgrowth(data=comp.ind,mixture = "LALA/QURU", index = "CI_DW", x.lab = "DW.mum.neigh")
 
 compgrowth(data=comp.ind,mixture = "LALA/QURU", index = "CI_Hegyi", x.lab = "Log(Hegyi index)")
 
@@ -782,10 +1026,6 @@ compgrowth(data=comp.ind,mixture = "LALA/QURU", index = "CI_Braathe", x.lab = "L
 #| message: false
 #| warning: false
 
-compgrowth(data=comp.ind,mixture = "PIGL/LALA", index = "CI_NC", x.lab = "Num.neigh")
-
-compgrowth(data=comp.ind,mixture = "PIGL/LALA", index = "CI_DW", x.lab = "DW.mum.neigh")
-
 compgrowth(data=comp.ind,mixture = "PIGL/LALA", index = "CI_Hegyi", x.lab = "Log(Hegyi index)")
 
 compgrowth(data=comp.ind,mixture = "PIGL/LALA", index = "CI_Braathe", x.lab = "Log(Braathe index)")
@@ -797,10 +1037,6 @@ compgrowth(data=comp.ind,mixture = "PIGL/LALA", index = "CI_Braathe", x.lab = "L
 #| echo: false
 #| message: false
 #| warning: false
-
-compgrowth(data=comp.ind,mixture = "PIGL/QURU", index = "CI_NC", x.lab = "Num.neigh")
-
-compgrowth(data=comp.ind,mixture = "PIGL/QURU", index = "CI_DW", x.lab = "DW.mum.neigh")
 
 compgrowth(data=comp.ind,mixture = "PIGL/QURU", index = "CI_Hegyi", x.lab = "Log(Hegyi index)")
 
@@ -814,10 +1050,6 @@ compgrowth(data=comp.ind,mixture = "PIGL/QURU", index = "CI_Braathe", x.lab = "L
 #| message: false
 #| warning: false
 
-compgrowth(data=comp.ind,mixture = "PIGL/ACSA", index = "CI_NC", x.lab = "Num.neigh")
-
-compgrowth(data=comp.ind,mixture = "PIGL/ACSA", index = "CI_DW", x.lab = "DW.mum.neigh")
-
 compgrowth(data=comp.ind,mixture = "PIGL/ACSA", index = "CI_Hegyi", x.lab = "Log(Hegyi index)")
 
 compgrowth(data=comp.ind,mixture = "PIGL/ACSA", index = "CI_Braathe", x.lab = "Log(Braathe index)")
@@ -830,10 +1062,6 @@ compgrowth(data=comp.ind,mixture = "PIGL/ACSA", index = "CI_Braathe", x.lab = "L
 #| message: false
 #| warning: false
 
-compgrowth(data=comp.ind,mixture = "QURU/ACSA", index = "CI_NC", x.lab = "Num.neigh")
-
-compgrowth(data=comp.ind,mixture = "QURU/ACSA", index = "CI_DW", x.lab = "DW.mum.neigh")
-
 compgrowth(data=comp.ind,mixture = "QURU/ACSA", index = "CI_Hegyi", x.lab = "Log(Hegyi index)")
 
 compgrowth(data=comp.ind,mixture = "QURU/ACSA", index = "CI_Braathe", x.lab = "Log(Braathe index)")
@@ -845,9 +1073,6 @@ compgrowth(data=comp.ind,mixture = "QURU/ACSA", index = "CI_Braathe", x.lab = "L
 #| echo: false
 #| message: false
 #| warning: false
-compgrowth(data=comp.ind,mixture = "4SP", index = "CI_NC", x.lab = "Num.neigh")
-
-compgrowth(data=comp.ind,mixture = "4SP", index = "CI_DW", x.lab = "DW.mum.neigh")
 
 compgrowth(data=comp.ind,mixture = "4SP", index = "CI_Hegyi", x.lab = "Log(Hegyi index)")
 
