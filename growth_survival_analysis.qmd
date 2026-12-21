@@ -137,7 +137,7 @@ $$
 \text{CI}_{Braathe} = \sum_{i=1}^{n_i} \frac{\text{H}_i}{\text{H} \cdot dist_{i}}
 $$
 
-where *n~i~* is the total number of neighbors, *D~i~* and *H~i~* are the basal diameter and height of the neighbor tree *i*, *D* and *H* are the basal diameter and height of the focal tree and *dist~i~*is the distance from the neighbor tree *i* to the focal tree.
+where *n~i~* is the total number of neighbors, *D~i~* and *H~i~* are the basal diameter and height of the neighbor tree *i*, *D* and *H* are the basal diameter and height of the focal tree and *dist~i~* is the distance from the neighbor tree *i* to the focal tree.
 
 We used the functions in the TreeCompR package to calculate the indices.
 
@@ -707,63 +707,9 @@ ggplot(data = filter(category_counts2, plot.type=="Mixture"), aes(x= fct_relevel
 
 ```
 
-## Competition effect on tree growth
+## Competition effect on species growth
 
-To explore the competition effect on tree growth, we used the relative growth of stem biomass as a growth proxy. Here we plot stem biomass as a function of neighbor count index:
-
-```{r}
-#| echo: false
-
-ggplot(comp.ind, aes(x=CI_NC, y=SB, colour = pattern))+
-  geom_point( size=2.5, )+
-  labs(y="stem biomass (kg)",x="N. of neighbors (50 cm)")+
-  guides(colour = guide_legend(title = "Pattern"))+
-  theme_light(base_size = 10) +
-  theme(title = element_text(size=14,face = "bold"),strip.text = element_text(size = 10, face = "bold"),
-        axis.title = element_text(size = 11, face = "bold"),
-        legend.title = element_text(size = 12, face = "bold"))
-
-```
-
-It's important to clarify that here we're using monocultures and mixtures data together. Let separate them and show effects by species.
-
-### Monocultures
-
-```{r}
-#| echo: false
-
-ggplot(filter(comp.ind, species.richness=="1 Species"), aes(x=CI_NC, y=SB, colour = pattern))+
-  geom_point( size=2.5)+
-  facet_wrap(~ fct_relevel(species, c("LALA", "QURU", "ACSA", "PIGL")), scales="free_y",nrow = 2)+
-  labs(y="stem biomass (kg)",x="N. of neighbors (50 cm)")+
-  guides(colour = guide_legend(title = "Pattern"))+
-  theme_light(base_size = 10) +
-  theme(title = element_text(size=14,face = "bold"),strip.text = element_text(size = 10, face = "bold"),
-        axis.title = element_text(size = 11, face = "bold"),
-        legend.title = element_text(size = 12, face = "bold"))
-```
-
-### Mixtures
-
-```{r}
-#| echo: false
-#| message: false
-#| warning: false
-
-ggplot(filter(comp.ind, !species.richness=="1 Species"), aes(x=CI_NC, y=SB, colour = pattern))+
-  geom_point( size=2.5)+
-  facet_wrap(~ fct_relevel(species, c("LALA", "QURU", "ACSA", "PIGL")), scales="free_y",nrow = 2)+
-  labs(y="stem biomass (kg)",x="N. of neighbors (50 cm)")+
-  guides(colour = guide_legend(title = "Pattern"))+
-  theme_light(base_size = 10) +
-  theme(title = element_text(size=14,face = "bold"),strip.text = element_text(size = 10, face = "bold"),
-        axis.title = element_text(size = 11, face = "bold"),
-        legend.title = element_text(size = 12, face = "bold"))
-```
-
-The differences are not clear, since we're using individuals growing in all mixtures. Let's compare the growth of each species by mixtures and pattern.
-
-### Competition effect on species growth
+To explore the competition effect on tree growth, we used the relative growth (RGR) of stem biomass as a growth proxy. Here we plot RGR as a function of each competition index.
 
 ```{r}
 #| message: false
@@ -885,6 +831,100 @@ ggarrange(
   compgrowth.sp(data=comp.ind, sp = "ACSA", index = "CI_Hegyi", x.lab = "Log(Hegyi index)"), 
   compgrowth.sp(data=comp.ind, sp = "ACSA", index = "CI_Braathe", x.lab = "Log(Braathe index)"), common.legend = T, legend = "bottom"
 )
+
+```
+
+### Effect of heterospecific and conspecific competition on species growth 
+
+```{r}
+#| message: false
+#| warning: false
+#| include: false
+
+
+comp.ind.3 <- comp.ind[,-c(15,16,19,22)] %>%
+  pivot_longer(
+    cols = ends_with("_het")|ends_with("_con"),
+    names_to = "index",
+    values_to = "i.value"
+  ) 
+
+comp.ind.3$component <- as.factor(comp.ind.3$index) %>% fct_recode("Conspecific"="CI_Braathe_con","Heterospecific" = "CI_Braathe_het", "Conspecific" = "CI_Hegyi_con",   "Heterospecific" = "CI_Hegyi_het")
+
+comp.ind.3$index <- as.factor(comp.ind.3$index) %>% fct_recode("Braathe"="CI_Braathe_con","Braathe" = "CI_Braathe_het", "Hegyi" = "CI_Hegyi_con",   "Hegyi" = "CI_Hegyi_het")
+
+
+compgrowth.hc <- function(data, sp){
+
+  
+  patterns_color <- c("Heterospecific"="#FCAB10","Conspecific"="#33658A")
+  
+  
+   # data.x <- filter(data, pool_sp==sp)
+    data.y <-   filter(data, species==sp)
+    
+   # data.j <- rbind(data.x, data.y)
+    
+    plot.x <-   ggplot(data= data.y, aes(x=log1p(i.value), y=RGR, color=component, fill=component))+
+      geom_point(size=1.5)+
+      geom_smooth(method = "lm")+
+      scale_color_manual(values=patterns_color)+
+      scale_fill_manual(values=patterns_color)+
+      facet_grid(rows = vars(index),cols=vars(fct_relevel(plot.type, c("Monoculture","Mixture"))))+
+      labs(y="RGR (kg kg⁻¹ year ⁻¹)",x='Index value')+
+      theme_light(base_size = 10) +
+      theme(legend.position = "bottom",title = element_text(size=12,face = "italic"),strip.text = element_text(size = 10, face = "bold"),
+            axis.title = element_text(size = 11, face = "bold"),
+            legend.title = element_text(size = 12, face = "bold"))
+    
+    
+    return(plot.x)
+    
+  }
+
+```
+
+#### *Larix laricina*
+
+```{r}
+#| echo: false
+#| message: false
+#| warning: false
+
+compgrowth.hc(comp.ind.3, "LALA")
+
+```
+
+#### *Quercus rubra*
+
+```{r}
+#| echo: false
+#| message: false
+#| warning: false
+
+compgrowth.hc(comp.ind.3, "QURU")
+
+```
+
+#### *Picea glauca*
+
+```{r}
+#| echo: false
+#| message: false
+#| warning: false
+
+compgrowth.hc(comp.ind.3, "PIGL")
+
+```
+
+#### *Acer saccharum*
+
+```{r}
+#| echo: false
+#| message: false
+#| warning: false
+
+compgrowth.hc(comp.ind.3, "ACSA")
 
 ```
 
