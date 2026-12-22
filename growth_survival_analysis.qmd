@@ -835,7 +835,7 @@ comp.ind.3$component <- as.factor(comp.ind.3$index) %>% fct_recode("Conspecific"
 comp.ind.3$index <- as.factor(comp.ind.3$index) %>% fct_recode("Braathe"="CI_Braathe_con","Braathe" = "CI_Braathe_het", "Hegyi" = "CI_Hegyi_con",   "Hegyi" = "CI_Hegyi_het")
 
 
-compgrowth.hc <- function(data, Index, sp, xlim, ylim){
+compgrowth.hc <- function(data, Index, sp, xlim, ylim, x.lab){
 
   components_color <- c("Heterospecific"="#FCAB10","Conspecific"="#33658A")
   
@@ -869,7 +869,7 @@ compgrowth.hc <- function(data, Index, sp, xlim, ylim){
         geom_rug(aes(color = density), sides = "b",alpha = 0.25, inherit.aes = T)+
         scale_color_gradient( low = "blue",high = "red", guide = "none")+
         facet_grid(rows = vars(fct_relevel(pattern,c("Reg","Rand","Com"))),cols=vars(fct_relevel(pool_sp, c(sp, sps[3],sps[4],sps[1]))))+
-        labs(y="RGR (kg kg⁻¹ year ⁻¹)",x='Index value')+
+        labs(y="RGR (kg kg⁻¹ year ⁻¹)",x=x.lab)+
         theme_light(base_size = 10) +
         theme(legend.position = "bottom",title = element_text(size=10),strip.text = element_text(size = 10, face = "bold"),
               axis.title = element_text(size = 11, face = "bold"),
@@ -894,7 +894,7 @@ compgrowth.hc <- function(data, Index, sp, xlim, ylim){
         geom_rug(aes(color = density), sides = "b",alpha = 0.25, inherit.aes = T)+
           scale_color_gradient( low = "blue",high = "red", guide = "none")+
           facet_grid(rows = vars(fct_relevel(pattern,c("Reg","Rand","Com"))),cols=vars(fct_relevel(pool_sp, c(sp, sps[3],sps[4],sps[5],sps[1]))))+
-          labs(y="RGR (kg kg⁻¹ year ⁻¹)",x='Index value')+
+          labs(y="RGR (kg kg⁻¹ year ⁻¹)",x=x.lab)+
           theme_light(base_size = 10) +
           theme(legend.position = "bottom",title = element_text(size=10),strip.text = element_text(size = 10, face = "bold"),
                 axis.title = element_text(size = 11, face = "bold"),
@@ -916,7 +916,7 @@ compgrowth.hc <- function(data, Index, sp, xlim, ylim){
         geom_rug(aes(color = density), sides = "b",alpha = 0.25, inherit.aes = T)+
           scale_color_gradient( low = "blue",high = "red", guide = "none")+
           facet_grid(rows = vars(fct_relevel(pattern,c("Reg","Rand","Com"))),cols=vars(fct_relevel(pool_sp, c(sp, sps[2],sps[3],sps[5],sps[1]))))+
-          labs(y="RGR (kg kg⁻¹ year ⁻¹)",x='Index value')+
+          labs(y="RGR (kg kg⁻¹ year ⁻¹)",x=x.lab)+
           theme_light(base_size = 10) +
           theme(legend.position = "bottom",title = element_text(size=10),strip.text = element_text(size = 10, face = "bold"),
                 axis.title = element_text(size = 11, face = "bold"),
@@ -937,7 +937,7 @@ compgrowth.hc <- function(data, Index, sp, xlim, ylim){
 #| message: false
 #| warning: false
 
-compgrowth.hc(comp.ind.3,"Hegyi", "LALA", xlim=c(0,3), ylim=c(0, 1.6))
+compgrowth.hc(comp.ind.3,"Hegyi", "LALA", xlim=c(0,3), ylim=c(0, 1.6), x.lab="Hegyi index")
 
 ```
 
@@ -948,7 +948,7 @@ compgrowth.hc(comp.ind.3,"Hegyi", "LALA", xlim=c(0,3), ylim=c(0, 1.6))
 #| message: false
 #| warning: false
 
-compgrowth.hc(comp.ind.3,"Hegyi", "QURU",  xlim=c(0,5), ylim=c(-0.5, 1.6))
+compgrowth.hc(comp.ind.3,"Hegyi", "QURU",  xlim=c(0,5), ylim=c(-0.5, 1.6),"Hegyi index")
 
 ```
 
@@ -959,7 +959,7 @@ compgrowth.hc(comp.ind.3,"Hegyi", "QURU",  xlim=c(0,5), ylim=c(-0.5, 1.6))
 #| message: false
 #| warning: false
 
-compgrowth.hc(comp.ind.3,"Hegyi","PIGL", xlim=c(0,4), ylim=c(0, 1.4))
+compgrowth.hc(comp.ind.3,"Hegyi","PIGL", xlim=c(0,4), ylim=c(0, 1.4),"Hegyi index")
 
 ```
 
@@ -970,7 +970,7 @@ compgrowth.hc(comp.ind.3,"Hegyi","PIGL", xlim=c(0,4), ylim=c(0, 1.4))
 #| message: false
 #| warning: false
 
-compgrowth.hc(comp.ind.3,"Hegyi", "ACSA", xlim=c(0,5), ylim=c(0, 1.7))
+compgrowth.hc(comp.ind.3,"Hegyi", "ACSA", xlim=c(0,5), ylim=c(0, 1.7),"Hegyi index")
 
 ```
 
@@ -1144,7 +1144,7 @@ compgrowth <- function(data, mixture, index, x.lab=index){
 
 compgrowth(data=comp.ind,mixture = "LALA/QURU", index = "CI_NC", x.lab = "Neigh.count")
 
-compgrowth(data=comp.ind,mixture = "LALA/QURU", index = "CI_Braathe", x.lab = "Log(Braathe index)")
+compgrowth(data=comp.ind,mixture = "LALA/QURU", index = "CI_Hegyi", x.lab = "Log(Hegyi index)")
 ```
 
 #### *Larix laricina - Picea glauca*
@@ -1183,7 +1183,7 @@ compgrowth(data=comp.ind,mixture = "PIGL/QURU", index = "CI_Hegyi", x.lab = "Log
 
 compgrowth(data=comp.ind,mixture = "PIGL/ACSA", index = "CI_NC", x.lab = "Neigh.count")
 
-compgrowth(data=comp.ind,mixture = "PIGL/ACSA", index = "CI_Braathe", x.lab = "Log(Braathe index)")
+compgrowth(data=comp.ind,mixture = "PIGL/ACSA", index = "CI_Hegyi", x.lab = "Log(Hegyi index)")
 ```
 
 #### *Acer saccharum - Quercus rubra*
@@ -1195,7 +1195,7 @@ compgrowth(data=comp.ind,mixture = "PIGL/ACSA", index = "CI_Braathe", x.lab = "L
 
 compgrowth(data=comp.ind,mixture = "QURU/ACSA", index = "CI_NC", x.lab = "Neigh.count")
 
-compgrowth(data=comp.ind,mixture = "QURU/ACSA", index = "CI_Braathe", x.lab = "Log(Braathe index)")
+compgrowth(data=comp.ind,mixture = "QURU/ACSA", index = "CI_Hegyi", x.lab = "Log(Hegyi index)")
 ```
 
 #### Four-species mixture
@@ -1207,7 +1207,7 @@ compgrowth(data=comp.ind,mixture = "QURU/ACSA", index = "CI_Braathe", x.lab = "L
 
 compgrowth(data=comp.ind,mixture = "4SP", index = "CI_NC", x.lab = "Neigh.count")
 
-compgrowth(data=comp.ind,mixture = "4SP", index = "CI_Braathe", x.lab = "Log(Braathe index)")
+compgrowth(data=comp.ind,mixture = "4SP", index = "CI_Hegyi", x.lab = "Log(Hegyi index)")
 ```
 
 ## Expected growth and survival vs observed growth and survival
