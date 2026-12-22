@@ -37,6 +37,7 @@ library(compInd)
 library(purrr)
 library(tidyverse)
 library(TreeCompR)
+library(ggnewscale)
 ```
 
 ## Required data
@@ -592,104 +593,29 @@ ggplot(data = sum_comp.ind4, aes(x = fct_relevel(species.richness,c("1 Species",
 
 ### Number of trees by competition level
 
-Here we defined three categories of competition: low, medium and high, using quantile-based classification. Then we counted the number of trees per species facing each level of competition when growing in monocultures and mixtures.
+Here we counted the number of trees per species facing each number of neighbors when growing in monocultures and mixtures.
 
 #### Monocultures
 
 ```{r}
 #| echo: false
-#| message: false
-#| warning: false
 
+sp_color <- c("LALA"="#ADD062","PIGL"="#3DB866","ACSA"="#FF9B70","QURU"="#F15589")
 
-classify_tertiles <- function(x) {
-  
-  q <- quantile(
-    x,
-    probs = c(1/3, 2/3),
-    na.rm = TRUE
-  )
-  
-  cut(
-    x,
-    breaks = c(-Inf, q, Inf),
-    labels = c("Low", "Medium", "High"),
-    include.lowest = TRUE
-  )
-}
-
-
-comp.ind.2 <- comp.ind %>%
-  mutate(
-    CI_NC_category = classify_tertiles(CI_NC),
-    
-    CI_DW_category = classify_tertiles(CI_DW),
-    
-    CI_Hegyi_category = classify_tertiles(CI_Hegyi),
-    
-    CI_Braathe_category = classify_tertiles(CI_Braathe)
-  )
-
-  category_counts <- comp.ind.2 %>%
-    select(
-      pattern,
-      species,
-      plot.type,
-      ends_with("_category")
-      ) %>%
-    pivot_longer(
-      cols = ends_with("_category"),
-      names_to = "Index",
-      values_to = "Competition"
-    ) %>%
-    group_by(pattern, species,plot.type,Index, Competition) %>%
-    summarise(
-      n=n(),
-      .groups = "drop"
-    ) %>% 
-    group_by(pattern,species, plot.type, Index) %>% 
-    mutate(
-      Percentage = 100 * n / sum(n)
-    )
-
-  category_counts2 <- category_counts %>%  
-    ungroup() %>% 
-    complete(
-      pattern,
-      species, 
-      plot.type,
-      Index, 
-      Competition=c("Low", "Medium", "High"),
-      fill = list(
-        n = 0,
-        Percentage = 0
-      )
-    )
-  
-  
-category_counts2$Index <- as.factor(category_counts2$Index) %>% fct_recode("CI_NC"="CI_NC_category","CI_DW"="CI_DW_category","CI_Hegyi"="CI_Hegyi_category", "CI_Braathe"="CI_Braathe_category") 
-  
-
-comp_color <- c(  "Low" = "#8FC5A8",
-                  "Medium" = "#EBC46F",
-                  "High" = "#D99191")
-
-
-category_counts2 <- category_counts2 %>% filter( Index%in% c("CI_NC", "CI_Hegyi"))
-
-ggplot(data = filter(category_counts2, plot.type=="Monoculture"), aes(x= fct_relevel(pattern, c("Reg", "Rand", "Com")), y = Percentage, fill=fct_relevel(Competition,c("Low","Medium","High"))))+
-    geom_bar(stat = "identity", position = position_dodge(width = 0.8), width = 0.8)+
-    facet_grid(rows=vars(fct_relevel(Index, c("CI_NC","CI_Hegyi"))),cols=vars(fct_relevel(species,c("LALA","QURU","PIGL", "ACSA"))))+
-    scale_fill_manual(values=comp_color)+
-    labs(y = "Percentage", x = "Pattern", fill= "Level of competition") +
-    theme_light(base_size = 12) +
-    theme(panel.grid.major = element_blank(),   
-          panel.grid.minor = element_blank(), 
-          legend.title = element_text(size = 12, face = "bold"),
-          strip.text.x=element_text(margin= margin(t=0.1,b=0.1,unit="cm"),size = 10,color = "black"),
-          strip.text.y=element_text(margin= margin(r=0.1,l=0.1,unit="cm"),size = 10,color = "black"),
-          axis.title = element_text(size = 12),
-          legend.position = "bottom")   
+ggplot(data = filter(comp.ind, plot.type=="Monoculture"), aes(x = CI_NC, fill=species, color=species))+
+  geom_histogram(alpha = 0.8,position = "dodge",  breaks = seq(0, 7, by = 1))+
+  facet_grid(cols=vars(fct_relevel(species,c("LALA","QURU","PIGL", "ACSA"))),rows=vars(fct_relevel(pattern,c("Reg","Rand", "Com"))))+
+  scale_fill_manual(values=sp_color)+
+  scale_color_manual(values=sp_color)+
+  labs(y = "Observations", x = "Number of neighbors", , color="Species",fill= "Species") +
+  theme_light(base_size = 12) +
+  theme(panel.grid.major = element_blank(),   
+        panel.grid.minor = element_blank(), 
+        legend.title = element_text(size = 12, face = "bold"),
+        strip.text.x=element_text(margin= margin(t=0.1,b=0.1,unit="cm"),size = 10,color = "black"),
+        strip.text.y=element_text(margin= margin(r=0.1,l=0.1,unit="cm"),size = 10,color = "black"),
+        axis.title = element_text(size = 12),
+        legend.position = "bottom") 
 
 ```
 
@@ -698,11 +624,14 @@ ggplot(data = filter(category_counts2, plot.type=="Monoculture"), aes(x= fct_rel
 ```{r}
 #| echo: false
 
-ggplot(data = filter(category_counts2, plot.type=="Mixture"), aes(x= fct_relevel(pattern, c("Reg", "Rand", "Com")), y = Percentage, fill=fct_relevel(Competition,c("Low","Medium","High"))))+
-  geom_bar(stat = "identity", position = position_dodge(width = 0.8), width = 0.8)+
-  facet_grid(rows=vars(fct_relevel(Index, c("CI_NC","CI_Hegyi"))),cols=vars(fct_relevel(species,c("LALA","QURU","PIGL", "ACSA"))))+
-  scale_fill_manual(values=comp_color)+
-  labs(y = "Percentage", x = "Pattern", fill= "Level of competition") +
+sp_color <- c("LALA"="#ADD062","PIGL"="#3DB866","ACSA"="#FF9B70","QURU"="#F15589")
+
+ggplot(data = filter(comp.ind, plot.type=="Mixture"), aes(x = CI_NC, fill=species, color=species))+
+  geom_histogram(alpha = 0.8,position = "dodge",  breaks = seq(0, 7, by = 1))+
+  facet_grid(cols=vars(fct_relevel(species,c("LALA","QURU","PIGL", "ACSA"))),rows=vars(fct_relevel(pattern,c("Reg","Rand", "Com"))))+
+  scale_fill_manual(values=sp_color)+
+  scale_color_manual(values=sp_color)+
+  labs(y = "Observations", x = "Number of neighbors", , color="Species",fill= "Species") +
   theme_light(base_size = 12) +
   theme(panel.grid.major = element_blank(),   
         panel.grid.minor = element_blank(), 
@@ -710,9 +639,31 @@ ggplot(data = filter(category_counts2, plot.type=="Mixture"), aes(x= fct_relevel
         strip.text.x=element_text(margin= margin(t=0.1,b=0.1,unit="cm"),size = 10,color = "black"),
         strip.text.y=element_text(margin= margin(r=0.1,l=0.1,unit="cm"),size = 10,color = "black"),
         axis.title = element_text(size = 12),
-        legend.position = "bottom")   
+        legend.position = "bottom") 
 
 
+```
+
+#### Four-species mixture
+
+```{r}
+#| echo: false
+
+
+ggplot(data = filter(comp.ind, pool_sp=="4SP"), aes(x = CI_NC, fill=species, color=species))+
+  geom_histogram(alpha = 0.8,position = "dodge",  breaks = seq(0, 7, by = 1))+
+  facet_grid(cols=vars(fct_relevel(species,c("LALA","QURU","PIGL", "ACSA"))),rows=vars(fct_relevel(pattern,c("Reg","Rand", "Com"))))+
+  scale_fill_manual(values=sp_color)+
+  scale_color_manual(values=sp_color)+
+  labs(y = "Observations", x = "Number of neighbors", , color="Species",fill= "Species") +
+  theme_light(base_size = 12) +
+  theme(panel.grid.major = element_blank(),   
+        panel.grid.minor = element_blank(), 
+        legend.title = element_text(size = 12, face = "bold"),
+        strip.text.x=element_text(margin= margin(t=0.1,b=0.1,unit="cm"),size = 10,color = "black"),
+        strip.text.y=element_text(margin= margin(r=0.1,l=0.1,unit="cm"),size = 10,color = "black"),
+        axis.title = element_text(size = 12),
+        legend.position = "bottom") 
 ```
 
 ## Competition effect on species growth
@@ -735,11 +686,22 @@ compgrowth.sp <- function(data, sp, index, x.lab=index){
       
       data.j <- rbind(data.x, data.y)
       
-      plot.x <-   ggplot(data= data.j, aes(x=log1p(CI.i), y=RGR, color=pattern, fill=pattern))+
-        geom_point(size=1.5)+
+      dens <- density(data.j$CI.i)
+     
+       data.j$density <- approx(
+      x=dens$x,
+      y=dens$y,
+      xout=data.j$CI.i
+      )$y
+      
+  plot.x <-   ggplot(data= data.j, aes(x=log1p(CI.i), y=RGR, color=pattern, fill=pattern))+
+        geom_point(size=1.5,shape = 1)+
         geom_smooth(method = "lm")+
         scale_color_manual(values=patterns_color)+
          scale_fill_manual(values=patterns_color)+
+        new_scale_color()+
+        geom_rug(aes(color = density), sides = "b",alpha = 0.25, inherit.aes = T)+
+        scale_color_gradient( low = "blue",high = "red",  guide = "none")+
         facet_grid(cols=vars(fct_relevel(plot.type, c("Monoculture","Mixture"))))+
         labs(y="RGR (kg kg⁻¹ year ⁻¹)",x=x.lab)+
         theme_light(base_size = 10) +
@@ -756,12 +718,22 @@ compgrowth.sp <- function(data, sp, index, x.lab=index){
     data.y <-  filter(data, !pool_sp==sp) %>% filter(species==sp)
     
     data.j <- rbind(data.x, data.y)
+    dens <- density(data.j$CI.i)
     
-    plot.x <- ggplot(data= data.j, aes(x=CI.i, y=RGR, colour=pattern, fill=pattern))+
-      geom_point(size=1.5)+
+    data.j$density <- approx(
+      x=dens$x,
+      y=dens$y,
+      xout=data.j$CI.i
+    )$y
+    
+  plot.x <- ggplot(data= data.j, aes(x=CI.i, y=RGR, colour=pattern, fill=pattern))+
+      geom_point(size=1.5,shape = 1)+
       geom_smooth(method = "lm")+
       scale_color_manual(values=patterns_color)+
       scale_fill_manual(values=patterns_color)+
+    new_scale_color()+
+    geom_rug(aes(color = density), sides = "b",alpha = 0.25, inherit.aes = T)+
+    scale_color_gradient( low = "blue",high = "red", guide = "none")+
       facet_grid(cols=vars(fct_relevel(plot.type, c("Monoculture","Mixture"))))+
       labs(y="RGR (kg kg⁻¹ year ⁻¹)",x=x.lab)+
       theme_light(base_size = 10) +
@@ -775,11 +747,12 @@ compgrowth.sp <- function(data, sp, index, x.lab=index){
 
 ```
 
-#### *Larix laricina* 
+#### *Larix laricina*
 
 ```{r}
 #| echo: false
 #| message: false
+#| warning: false
 
 ggarrange(
   compgrowth.sp(data=comp.ind, sp = "LALA", index = "CI_NC", x.lab = "Number.neigh"),
@@ -842,7 +815,7 @@ ggarrange(
 
 ```
 
-### Effect of heterospecific and conspecific competition on species growth 
+### Effect of heterospecific and conspecific competition on species growth
 
 ```{r}
 #| message: false
@@ -870,17 +843,31 @@ compgrowth.hc <- function(data, Index, sp, xlim, ylim){
     data.y <- filter(data, index==Index)
     data.y <-   filter(data, species==sp)
     
+    dens <- density(data.y$i.value)
+    
+    data.y$density <- approx(
+      x=dens$x,
+      y=dens$y,
+      xout=data.y$i.value
+    )$y
+    
+    
+    
     sps <- levels(factor(data.y$pool_sp))
     
     if (length(sps)==4){
      
       plot.x <-   ggplot(data= data.y, aes(x=log1p(i.value), y=RGR, color=component, fill=component))+
-        geom_point(size=1.5)+
+        geom_point(size=1.5,shape = 1)+
         geom_smooth(method = "lm")+
+        geom_rug(sides = "b",alpha = 0.25,color = "black")+
         xlim(xlim)+
         ylim(ylim)+
         scale_color_manual(values=components_color)+
         scale_fill_manual(values=components_color)+
+        new_scale_color()+
+        geom_rug(aes(color = density), sides = "b",alpha = 0.25, inherit.aes = T)+
+        scale_color_gradient( low = "blue",high = "red", guide = "none")+
         facet_grid(rows = vars(fct_relevel(pattern,c("Reg","Rand","Com"))),cols=vars(fct_relevel(pool_sp, c(sp, sps[3],sps[4],sps[1]))))+
         labs(y="RGR (kg kg⁻¹ year ⁻¹)",x='Index value')+
         theme_light(base_size = 10) +
@@ -896,12 +883,16 @@ compgrowth.hc <- function(data, Index, sp, xlim, ylim){
       if(sp=="PIGL"){
         
         plot.x <- ggplot(data= data.y, aes(x=log1p(i.value), y=RGR, color=component, fill=component))+
-          geom_point(size=1.5)+
+          geom_point(size=1.5,shape = 1)+
           geom_smooth(method = "lm")+
+          geom_rug(sides = "b",alpha = 0.25,color = "black")+
           xlim(xlim)+
           ylim(ylim)+
           scale_color_manual(values=components_color)+
           scale_fill_manual(values=components_color)+
+          new_scale_color()+
+        geom_rug(aes(color = density), sides = "b",alpha = 0.25, inherit.aes = T)+
+          scale_color_gradient( low = "blue",high = "red", guide = "none")+
           facet_grid(rows = vars(fct_relevel(pattern,c("Reg","Rand","Com"))),cols=vars(fct_relevel(pool_sp, c(sp, sps[3],sps[4],sps[5],sps[1]))))+
           labs(y="RGR (kg kg⁻¹ year ⁻¹)",x='Index value')+
           theme_light(base_size = 10) +
@@ -914,12 +905,16 @@ compgrowth.hc <- function(data, Index, sp, xlim, ylim){
       }else{
         
         plot.x <- ggplot(data= data.y, aes(x=log1p(i.value), y=RGR, color=component, fill=component))+
-          geom_point(size=1.5)+
+          geom_point(size=1.5,shape = 1)+
           geom_smooth(method = "lm")+
+          geom_rug(sides = "b",alpha = 0.25,color = "black")+
           xlim(xlim)+
           ylim(ylim)+
           scale_color_manual(values=components_color)+
           scale_fill_manual(values=components_color)+
+          new_scale_color()+
+        geom_rug(aes(color = density), sides = "b",alpha = 0.25, inherit.aes = T)+
+          scale_color_gradient( low = "blue",high = "red", guide = "none")+
           facet_grid(rows = vars(fct_relevel(pattern,c("Reg","Rand","Com"))),cols=vars(fct_relevel(pool_sp, c(sp, sps[2],sps[3],sps[5],sps[1]))))+
           labs(y="RGR (kg kg⁻¹ year ⁻¹)",x='Index value')+
           theme_light(base_size = 10) +
@@ -1005,11 +1000,22 @@ compgrowth <- function(data, mixture, index, x.lab=index){
       
       data.j <- rbind(data.i, data.x, data.y)
       
-      plot.x <- ggplot(data= data.j, aes(x=log1p(CI.i), y=RGR, colour=species))+
-        geom_point(size=1.5)+
+      dens <- density(data.j$CI.i)
+      
+      data.j$density <- approx(
+        x=dens$x,
+        y=dens$y,
+        xout=data.j$CI.i
+      )$y
+      
+      plot.x <- ggplot(data= data.j, aes(x=log1p(CI.i), y=RGR, colour=species,fill=species))+
+        geom_point(size=1.5,shape = 1)+
         geom_smooth(method = "lm")+
         scale_color_manual(values=sp_color)+
-        # scale_fill_manual(values=sp_color)+
+        scale_fill_manual(values=sp_color)+
+        new_scale_color()+
+        geom_rug(aes(color = density), sides = "b",alpha = 0.25, inherit.aes = T)+
+        scale_color_gradient( low = "blue",high = "red", guide = "none")+
         facet_grid(rows=vars(pattern),cols=vars(fct_relevel(pool_sp, c(sp[1], sp[2], mixture))))+
         labs(y="RGR (kg kg⁻¹ year ⁻¹)",x=x.lab)+
         theme_light(base_size = 10) +
@@ -1028,12 +1034,22 @@ compgrowth <- function(data, mixture, index, x.lab=index){
       
       data.j <- rbind(data.i,data.w, data.x, data.y, data.z)
       
+      dens <- density(data.j$CI.i)
       
-      plot.x <- ggplot(data= data.j, aes(x=log1p(CI.i), y=RGR, colour=species))+
-        geom_point(size=1.5)+
+      data.j$density <- approx(
+        x=dens$x,
+        y=dens$y,
+        xout=data.j$CI.i
+      )$y
+      
+      plot.x <- ggplot(data= data.j, aes(x=log1p(CI.i), y=RGR, colour=species, fill=species))+
+        geom_point(size=1.5,shape = 1)+
         geom_smooth(method = "lm")+
         scale_color_manual(values=sp_color)+
-        # scale_fill_manual(values=sp_color)+
+        scale_fill_manual(values=sp_color)+
+        new_scale_color()+
+        geom_rug(aes(color = density), sides = "b",alpha = 0.25, inherit.aes = T)+
+        scale_color_gradient( low = "blue",high = "red", guide = "none")+
         facet_grid(rows=vars(pattern),cols=vars(fct_relevel(pool_sp, c(sp[1], sp[2],sp[3], sp[4], mixture))))+
         labs(y="RGR (kg kg⁻¹ year ⁻¹)",x=x.lab)+
         theme_light(base_size = 10) +
@@ -1054,11 +1070,22 @@ compgrowth <- function(data, mixture, index, x.lab=index){
   
   data.j <- rbind(data.i, data.x, data.y)
   
-  plot.x <- ggplot(data= data.j, aes(x=CI.i, y=RGR, colour=species))+
-    geom_point(size=1.5)+
+  dens <- density(data.j$CI.i)
+  
+  data.j$density <- approx(
+    x=dens$x,
+    y=dens$y,
+    xout=data.j$CI.i
+  )$y
+  
+  plot.x <- ggplot(data= data.j, aes(x=CI.i, y=RGR, colour=species, fill=species))+
+    geom_point(size=1.5,shape = 1)+
     geom_smooth(method = "lm")+
     scale_color_manual(values=sp_color)+
-   # scale_fill_manual(values=sp_color)+
+    scale_fill_manual(values=sp_color)+
+    new_scale_color()+
+    geom_rug(aes(color = density), sides = "b",alpha = 0.25, inherit.aes = T)+
+    scale_color_gradient( low = "blue",high = "red", guide = "none")+
     facet_grid(rows=vars(pattern),cols=vars(fct_relevel(pool_sp, c(sp[1], sp[2], mixture))))+
     labs(y="RGR (kg kg⁻¹ year ⁻¹)",x=x.lab)+
     theme_light(base_size = 10) +
@@ -1077,12 +1104,22 @@ compgrowth <- function(data, mixture, index, x.lab=index){
   
     data.j <- rbind(data.i,data.w, data.x, data.y, data.z)
     
+    dens <- density(data.j$CI.i)
     
-    plot.x <- ggplot(data= data.j, aes(x=CI.i, y=RGR, colour=species))+
-      geom_point(size=1.5)+
+    data.j$density <- approx(
+      x=dens$x,
+      y=dens$y,
+      xout=data.j$CI.i
+    )$y
+    
+    plot.x <- ggplot(data= data.j, aes(x=CI.i, y=RGR, colour=species, fill=species))+
+      geom_point(size=1.5,shape = 1)+
       geom_smooth(method = "lm")+
       scale_color_manual(values=sp_color)+
-      # scale_fill_manual(values=sp_color)+
+      scale_fill_manual(values=sp_color)+
+      new_scale_color()+
+      geom_rug(aes(color = density), sides = "b",alpha = 0.25, inherit.aes = T)+
+      scale_color_gradient( low = "blue",high = "red", guide = "none")+
       facet_grid(rows=vars(pattern),cols=vars(fct_relevel(pool_sp, c(sp[1], sp[2],sp[3], sp[4], mixture))))+
       labs(y="RGR (kg kg⁻¹ year ⁻¹)",x=x.lab)+
       theme_light(base_size = 10) +
@@ -1105,7 +1142,7 @@ compgrowth <- function(data, mixture, index, x.lab=index){
 #| message: false
 #| warning: false
 
-compgrowth(data=comp.ind,mixture = "LALA/QURU", index = "CI_Hegyi", x.lab = "Log(Hegyi index)")
+compgrowth(data=comp.ind,mixture = "LALA/QURU", index = "CI_NC", x.lab = "Neigh.count")
 
 compgrowth(data=comp.ind,mixture = "LALA/QURU", index = "CI_Braathe", x.lab = "Log(Braathe index)")
 ```
@@ -1117,9 +1154,11 @@ compgrowth(data=comp.ind,mixture = "LALA/QURU", index = "CI_Braathe", x.lab = "L
 #| message: false
 #| warning: false
 
+compgrowth(data=comp.ind,mixture = "PIGL/LALA", index = "CI_NC", x.lab = "Neigh.count")
+
 compgrowth(data=comp.ind,mixture = "PIGL/LALA", index = "CI_Hegyi", x.lab = "Log(Hegyi index)")
 
-compgrowth(data=comp.ind,mixture = "PIGL/LALA", index = "CI_Braathe", x.lab = "Log(Braathe index)")
+
 ```
 
 #### *Picea glauca - Quercus rubra*
@@ -1129,9 +1168,10 @@ compgrowth(data=comp.ind,mixture = "PIGL/LALA", index = "CI_Braathe", x.lab = "L
 #| message: false
 #| warning: false
 
+compgrowth(data=comp.ind,mixture = "PIGL/QURU", index = "CI_NC", x.lab = "Neigh.count")
+
 compgrowth(data=comp.ind,mixture = "PIGL/QURU", index = "CI_Hegyi", x.lab = "Log(Hegyi index)")
 
-compgrowth(data=comp.ind,mixture = "PIGL/QURU", index = "CI_Braathe", x.lab = "Log(Braathe index)")
 ```
 
 #### *Acer saccharum - Picea glauca*
@@ -1141,7 +1181,7 @@ compgrowth(data=comp.ind,mixture = "PIGL/QURU", index = "CI_Braathe", x.lab = "L
 #| message: false
 #| warning: false
 
-compgrowth(data=comp.ind,mixture = "PIGL/ACSA", index = "CI_Hegyi", x.lab = "Log(Hegyi index)")
+compgrowth(data=comp.ind,mixture = "PIGL/ACSA", index = "CI_NC", x.lab = "Neigh.count")
 
 compgrowth(data=comp.ind,mixture = "PIGL/ACSA", index = "CI_Braathe", x.lab = "Log(Braathe index)")
 ```
@@ -1153,7 +1193,7 @@ compgrowth(data=comp.ind,mixture = "PIGL/ACSA", index = "CI_Braathe", x.lab = "L
 #| message: false
 #| warning: false
 
-compgrowth(data=comp.ind,mixture = "QURU/ACSA", index = "CI_Hegyi", x.lab = "Log(Hegyi index)")
+compgrowth(data=comp.ind,mixture = "QURU/ACSA", index = "CI_NC", x.lab = "Neigh.count")
 
 compgrowth(data=comp.ind,mixture = "QURU/ACSA", index = "CI_Braathe", x.lab = "Log(Braathe index)")
 ```
@@ -1165,7 +1205,7 @@ compgrowth(data=comp.ind,mixture = "QURU/ACSA", index = "CI_Braathe", x.lab = "L
 #| message: false
 #| warning: false
 
-compgrowth(data=comp.ind,mixture = "4SP", index = "CI_Hegyi", x.lab = "Log(Hegyi index)")
+compgrowth(data=comp.ind,mixture = "4SP", index = "CI_NC", x.lab = "Neigh.count")
 
 compgrowth(data=comp.ind,mixture = "4SP", index = "CI_Braathe", x.lab = "Log(Braathe index)")
 ```
