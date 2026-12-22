@@ -862,7 +862,7 @@ comp.ind.3$component <- as.factor(comp.ind.3$index) %>% fct_recode("Conspecific"
 comp.ind.3$index <- as.factor(comp.ind.3$index) %>% fct_recode("Braathe"="CI_Braathe_con","Braathe" = "CI_Braathe_het", "Hegyi" = "CI_Hegyi_con",   "Hegyi" = "CI_Hegyi_het")
 
 
-compgrowth.hc <- function(data, sp){
+compgrowth.hc <- function(data, sp, xlim, ylim){
 
   
   patterns_color <- c("Heterospecific"="#FCAB10","Conspecific"="#33658A")
@@ -873,20 +873,51 @@ compgrowth.hc <- function(data, sp){
     
    # data.j <- rbind(data.x, data.y)
     
-    plot.x <-   ggplot(data= data.y, aes(x=log1p(i.value), y=RGR, color=component, fill=component))+
+    plot.x <-   ggplot(data= filter(data.y, pattern=="Com"), aes(x=log1p(i.value), y=RGR, color=component, fill=component))+
       geom_point(size=1.5)+
       geom_smooth(method = "lm")+
+      xlim(xlim)+
+      ylim(ylim)+
       scale_color_manual(values=patterns_color)+
       scale_fill_manual(values=patterns_color)+
       facet_grid(rows = vars(index),cols=vars(fct_relevel(plot.type, c("Monoculture","Mixture"))))+
-      labs(y="RGR (kg kg⁻¹ year ⁻¹)",x='Index value')+
+      labs(title = "Complex",y="RGR (kg kg⁻¹ year ⁻¹)",x='Index value')+
       theme_light(base_size = 10) +
-      theme(legend.position = "bottom",title = element_text(size=12,face = "italic"),strip.text = element_text(size = 10, face = "bold"),
+      theme(legend.position = "bottom",title = element_text(size=10),strip.text = element_text(size = 10, face = "bold"),
+            axis.title = element_text(size = 11, face = "bold"),
+            legend.title = element_text(size = 12, face = "bold"))
+    
+    plot.y <-   ggplot(data= filter(data.y, pattern=="Rand"), aes(x=log1p(i.value), y=RGR, color=component, fill=component))+
+      geom_point(size=1.5)+
+      geom_smooth(method = "lm")+
+      xlim(xlim)+
+      ylim(ylim)+
+      scale_color_manual(values=patterns_color)+
+      scale_fill_manual(values=patterns_color)+
+      facet_grid(rows = vars(index),cols=vars(fct_relevel(plot.type, c("Monoculture","Mixture"))))+
+      labs(title = "Random",y="RGR (kg kg⁻¹ year ⁻¹)",x='Index value')+
+      theme_light(base_size = 10) +
+      theme(legend.position = "bottom",title = element_text(size=10),strip.text = element_text(size = 10, face = "bold"),
+            axis.title = element_text(size = 11, face = "bold"),
+            legend.title = element_text(size = 12, face = "bold"))
+    
+    plot.z <-   ggplot(data= filter(data.y, pattern=="Reg"), aes(x=log1p(i.value), y=RGR, color=component, fill=component))+
+      geom_point(size=1.5)+
+      geom_smooth(method = "lm")+
+      xlim(xlim)+
+      ylim(ylim)+
+      scale_color_manual(values=patterns_color)+
+      scale_fill_manual(values=patterns_color)+
+      facet_grid(rows = vars(index),cols=vars(fct_relevel(plot.type, c("Monoculture","Mixture"))))+
+      labs(title = "Regular",y="RGR (kg kg⁻¹ year ⁻¹)",x='Index value')+
+      theme_light(base_size = 10) +
+      theme(legend.position = "bottom",title = element_text(size=10),strip.text = element_text(size = 10, face = "bold"),
             axis.title = element_text(size = 11, face = "bold"),
             legend.title = element_text(size = 12, face = "bold"))
     
     
-    return(plot.x)
+      
+return(ggarrange(plot.x, plot.y, plot.z, ncol = 3, common.legend = TRUE, legend = "bottom"))
     
   }
 
@@ -899,7 +930,7 @@ compgrowth.hc <- function(data, sp){
 #| message: false
 #| warning: false
 
-compgrowth.hc(comp.ind.3, "LALA")
+compgrowth.hc(comp.ind.3, "LALA", xlim=c(0,3), ylim=c(0, 1.6))
 
 ```
 
@@ -910,7 +941,7 @@ compgrowth.hc(comp.ind.3, "LALA")
 #| message: false
 #| warning: false
 
-compgrowth.hc(comp.ind.3, "QURU")
+compgrowth.hc(comp.ind.3, "QURU",  xlim=c(0,5), ylim=c(-0.5, 1.6))
 
 ```
 
@@ -921,7 +952,7 @@ compgrowth.hc(comp.ind.3, "QURU")
 #| message: false
 #| warning: false
 
-compgrowth.hc(comp.ind.3, "PIGL")
+compgrowth.hc(comp.ind.3, "PIGL", xlim=c(0,4), ylim=c(0, 1.4))
 
 ```
 
@@ -932,7 +963,7 @@ compgrowth.hc(comp.ind.3, "PIGL")
 #| message: false
 #| warning: false
 
-compgrowth.hc(comp.ind.3, "ACSA")
+compgrowth.hc(comp.ind.3, "ACSA", xlim=c(0,5), ylim=c(0, 1.7))
 
 ```
 
