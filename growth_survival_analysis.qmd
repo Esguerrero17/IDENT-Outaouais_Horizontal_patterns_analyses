@@ -38,6 +38,8 @@ library(purrr)
 library(tidyverse)
 library(TreeCompR)
 library(ggnewscale)
+library(ggtext)
+library(cowplot)
 ```
 
 ## Required data
@@ -90,6 +92,7 @@ exp3b$D <- exp3b$diameter/10 # converting to centimeters
 data3b <- exp3b[,c(1,4,6:11,14,17:20,22:24)]
 
 data3b_2025 <- filter(data3b, year=="2025")
+data3b_2021.1 <- filter(data3b, year=="2021")
 ```
 
 Finally, we calculate relative growth rate (RGR) of stem biomass following Fichtner et al. (2017) as follows:
@@ -100,7 +103,6 @@ $$
 
 ```{r}
 #| echo: true
-data3b_2021.1 <- filter(data3b, year=="2021")
 data3b_2021 <- data3b_2021.1[,c(1:8,11:12)]
 data3b_2021$year.1 <- data3b_2021.1$year
 data3b_2021$SB.1 <- data3b_2021.1$SB
@@ -185,6 +187,49 @@ for (i in plots){
 }
 
 neighbor.count <- do.call(rbind, NC_list)
+```
+
+```{r}
+#| include: false
+#| 
+plots <- levels(factor(data3b_2021.1$plotID))
+
+CI_NC <- function(target, neigh){
+  
+  nrow(neigh)
+  
+}
+
+NC_list.21 <- list()
+
+for (i in plots){
+  
+  plot_i <- filter(data3b_2021.1, plotID==i) 
+  
+  inv_i <- read_inv(
+    inv_source = plot_i,
+    dbh = D,
+    height = H,
+    dbh_unit = "cm", 
+    height_unit = "m", 
+    keep_rest = TRUE,
+    verbose = FALSE)
+  
+  
+  targets_tree <- define_target(
+    inv = inv_i, 
+    target_source = (inv_i$interior_tree=="yes")
+  ) 
+  
+  NC_I <- compete_inv(inv_source = targets_tree, radius = 0.5, method = c("CI_NC"))
+  
+  NC_I <- NC_I[,c(7:9,11,13,1:5,16,17,6)] %>% as.data.frame()
+  NC_list.21[[i]] <- NC_I
+  
+  
+}
+
+neighbor.count.21 <- do.call(rbind, NC_list.21)
 ```
 
 ### Distance-weighted neighbor count
@@ -379,25 +424,38 @@ comp.ind$plot.type <- as.factor(interior_trees$composition) %>% fct_recode("Mono
 head(comp.ind[,c(1,6,14:21)])
 
 species <- levels(factor(comp.ind$species))
-clean.comp.ind <- list()
-for (i in species){
+#clean.comp.ind <- list()
+#for (i in species){
   
-  comp.ind.i <- filter(comp.ind, species==i)
+ # comp.ind.i <- filter(comp.ind, species==i)
   
-  Q1 <- quantile(comp.ind.i$CI_Hegyi, 0.25, na.rm = TRUE)
-  Q3 <- quantile(comp.ind.i$CI_Hegyi, 0.75, na.rm = TRUE)
-  IQR_val <- IQR(comp.ind.i$CI_Hegyi, na.rm = TRUE)
+#  Q1 <- quantile(comp.ind.i$CI_Hegyi, 0.25, na.rm = TRUE)
+ # Q3 <- quantile(comp.ind.i$CI_Hegyi, 0.75, na.rm = TRUE)
+ # IQR_val <- IQR(comp.ind.i$CI_Hegyi, na.rm = TRUE)
   
-  lower_bound <- Q1 - 1.5 * IQR_val
-  upper_bound <- Q3 + 1.5 * IQR_val
+  #lower_bound <- Q1 - 1.5 * IQR_val
+  #upper_bound <- Q3 + 1.5 * IQR_val
   
-  comp.ind.i <-    comp.ind.i %>%
-    filter(CI_Hegyi >= lower_bound & CI_Hegyi <= upper_bound)
+  #comp.ind.i <-    comp.ind.i %>%
+    #filter(CI_Hegyi >= lower_bound & CI_Hegyi <= upper_bound)
   
-  clean.comp.ind[[i]] <- comp.ind.i
-}
+  #clean.comp.ind[[i]] <- comp.ind.i
+#}
 
-comp.ind <- do.call(rbind, clean.comp.ind)
+#comp.ind <- do.call(rbind, clean.comp.ind)
+
+```
+
+```{r}
+#| include: false
+comp.ind.21 <- neighbor.count.21
+
+interior_trees.21 <- filter(data3b_2021, interior_tree=="yes")
+
+comp.ind.21$species.richness <- as.factor(interior_trees.21$composition)
+comp.ind.21$species.richness <- fct_recode(comp.ind.21$species.richness,"1 Species"="Mono")
+comp.ind.21$plot.type <- as.factor(interior_trees.21$composition) %>% fct_recode("Monoculture"="Mono", "Mixture"= "2 Species", "Mixture"="4 Species")
+
 
 ```
 
@@ -593,77 +651,91 @@ ggplot(data = sum_comp.ind4, aes(x = fct_relevel(species.richness,c("1 Species",
 
 ### Number of trees by competition level
 
-Here we counted the number of trees per species facing each number of neighbors when growing in monocultures and mixtures.
-
-#### Monocultures
-
-```{r}
-#| echo: false
-
-sp_color <- c("LALA"="#ADD062","PIGL"="#3DB866","ACSA"="#FF9B70","QURU"="#F15589")
-
-ggplot(data = filter(comp.ind, plot.type=="Monoculture"), aes(x = CI_NC, fill=species, color=species))+
-  geom_histogram(alpha = 0.8,position = "dodge",  breaks = seq(0, 7, by = 1))+
-  facet_grid(cols=vars(fct_relevel(species,c("LALA","QURU","PIGL", "ACSA"))),rows=vars(fct_relevel(pattern,c("Reg","Rand", "Com"))))+
-  scale_fill_manual(values=sp_color)+
-  scale_color_manual(values=sp_color)+
-  labs(y = "Observations", x = "Number of neighbors", , color="Species",fill= "Species") +
-  theme_light(base_size = 12) +
-  theme(panel.grid.major = element_blank(),   
-        panel.grid.minor = element_blank(), 
-        legend.title = element_text(size = 12, face = "bold"),
-        strip.text.x=element_text(margin= margin(t=0.1,b=0.1,unit="cm"),size = 10,color = "black"),
-        strip.text.y=element_text(margin= margin(r=0.1,l=0.1,unit="cm"),size = 10,color = "black"),
-        axis.title = element_text(size = 12),
-        legend.position = "bottom") 
-
-```
+Here we counted the number of trees per species facing each number of neighbors when growing in mixtures.
 
 #### Mixtures
 
 ```{r}
-#| echo: false
+#| include: false
 
-sp_color <- c("LALA"="#ADD062","PIGL"="#3DB866","ACSA"="#FF9B70","QURU"="#F15589")
+nc21_mixt <- filter(comp.ind.21, plot.type=="Mixture")
+freq.21 <- nc21_mixt %>%
+  count(pattern, species,CI_NC) %>%
+  group_by(pattern, species) %>% 
+  complete(CI_NC = 0:7, fill = list(n = 0)) %>%
+  mutate(percentage = 100 * n / sum(n)) %>% 
+  ungroup()
 
-ggplot(data = filter(comp.ind, plot.type=="Mixture"), aes(x = CI_NC, fill=species, color=species))+
-  geom_histogram(alpha = 0.8,position = "dodge",  breaks = seq(0, 7, by = 1))+
-  facet_grid(cols=vars(fct_relevel(species,c("LALA","QURU","PIGL", "ACSA"))),rows=vars(fct_relevel(pattern,c("Reg","Rand", "Com"))))+
-  scale_fill_manual(values=sp_color)+
-  scale_color_manual(values=sp_color)+
-  labs(y = "Observations", x = "Number of neighbors", , color="Species",fill= "Species") +
-  theme_light(base_size = 12) +
-  theme(panel.grid.major = element_blank(),   
-        panel.grid.minor = element_blank(), 
-        legend.title = element_text(size = 12, face = "bold"),
-        strip.text.x=element_text(margin= margin(t=0.1,b=0.1,unit="cm"),size = 10,color = "black"),
-        strip.text.y=element_text(margin= margin(r=0.1,l=0.1,unit="cm"),size = 10,color = "black"),
-        axis.title = element_text(size = 12),
-        legend.position = "bottom") 
-
+nc25_mixt <- filter(comp.ind, plot.type=="Mixture")
+freq.25 <- nc25_mixt %>%
+  count(pattern, species,CI_NC) %>%
+  group_by(pattern, species) %>% 
+  complete(CI_NC = 0:7, fill = list(n = 0)) %>%
+  mutate(percentage = 100 * n / sum(n)) %>% 
+  ungroup()
 
 ```
-
-#### Four-species mixture
 
 ```{r}
 #| echo: false
 
+sp_color <- c("LALA"="#ADD062","PIGL"="#3DB866","ACSA"="#FF9B70","QURU"="#F15589")
 
-ggplot(data = filter(comp.ind, pool_sp=="4SP"), aes(x = CI_NC, fill=species, color=species))+
-  geom_histogram(alpha = 0.8,position = "dodge",  breaks = seq(0, 7, by = 1))+
+nc_plot_y1 <- ggplot(data = freq.21, aes(x = CI_NC, y=n, fill=species, color=species))+
+  geom_bar(stat = "identity",alpha = 0.8, position = "dodge")+
   facet_grid(cols=vars(fct_relevel(species,c("LALA","QURU","PIGL", "ACSA"))),rows=vars(fct_relevel(pattern,c("Reg","Rand", "Com"))))+
+  scale_x_continuous( breaks = c(0:7))+
+  scale_y_continuous(limits = c(0,260), breaks = seq(0,260, by=50))+
+  #scale_y_continuous(limits = c(0,100), breaks = seq(0,100, by=25))+
   scale_fill_manual(values=sp_color)+
   scale_color_manual(values=sp_color)+
-  labs(y = "Observations", x = "Number of neighbors", , color="Species",fill= "Species") +
+  labs(title = "Year 0", y = "Number of observations", x = "", , color="Species",fill= "Species") +
   theme_light(base_size = 12) +
   theme(panel.grid.major = element_blank(),   
         panel.grid.minor = element_blank(), 
+        plot.title = element_textbox_simple(size = 12, face = "bold", halign = 0.5,fill = "grey70",padding = margin(2, 2, 2, 2),margin = margin(0, 0, 1, 0)),
         legend.title = element_text(size = 12, face = "bold"),
-        strip.text.x=element_text(margin= margin(t=0.1,b=0.1,unit="cm"),size = 10,color = "black"),
-        strip.text.y=element_text(margin= margin(r=0.1,l=0.1,unit="cm"),size = 10,color = "black"),
+        strip.text.x=element_text(margin= margin(t=0.1,b=0.1,unit="cm"),size = 11,color = "black"),
+        strip.text.y=element_text(margin= margin(r=0.1,l=0.1,unit="cm"),size = 12,color = "black"),
         axis.title = element_text(size = 12),
-        legend.position = "bottom") 
+ 
+       legend.position = "none") 
+
+
+nc_plot_y5 <- ggplot(data = freq.25, aes(x = CI_NC, y=n, fill=species, color=species))+
+  geom_bar(stat = "identity",alpha = 0.8, position = "dodge")+
+  facet_grid(cols=vars(fct_relevel(species,c("LALA","QURU","PIGL", "ACSA"))),rows=vars(fct_relevel(pattern,c("Reg","Rand", "Com"))))+
+  scale_x_continuous(breaks = c(0:7))+
+  scale_y_continuous(limits = c(0,260), breaks = seq(0,260, by=50))+
+  #scale_y_continuous(limits = c(0,100), breaks = seq(0,100, by=25))+
+  scale_fill_manual(values=sp_color)+
+  scale_color_manual(values=sp_color)+
+  labs(title = "Year 5", y = "Number of observations", x = "Number of neighbors (50 cm)", , color="Species",fill= "Species") +
+  theme_light(base_size = 12) +
+  theme(panel.grid.major = element_blank(),   
+        panel.grid.minor = element_blank(), 
+        plot.title = element_textbox_simple(size = 12, face = "bold", halign = 0.5,fill = "grey70",padding = margin(2, 2, 2, 2),margin = margin(0, 0, 1, 0)),
+        legend.title = element_text(size = 12, face = "bold"),
+        strip.text.x=element_text(margin= margin(t=0.1,b=0.1,unit="cm"),size = 11,color = "black"),
+        strip.text.y=element_text(margin= margin(r=0.1,l=0.1,unit="cm"),size = 12,color = "black"),
+        axis.title = element_text(size = 12),
+        legend.position = "none") 
+
+plots <- list(nc_plot_y1, nc_plot_y5)
+
+plots <- lapply(plots, function(p) {
+  p + theme(plot.margin = margin(t = -3, b = -3, unit = "pt"))
+})
+
+nc_plot <- ggarrange(plotlist = plots, ncol = 1,legend = "none")
+
+fin_nc_plot <- ggdraw(nc_plot) +
+  theme(plot.margin = margin(t = 0.25, r = 0.25, b = 0.25, l = 0.25, unit = "cm"),
+        plot.background = element_rect(fill = "white", color = NA)) 
+
+fin_nc_plot
+
+ggsave("fig_S3_2.tif", width = 18, height = 14, units = "cm", dpi = 400, compression = "lzw")
 ```
 
 ## Competition effect on species growth
@@ -1416,11 +1488,11 @@ levels(sp_data$mixture) <- c("4-Sp","LALA-QURU","PIGL-ACSA","LALA-PIGL","PIGL-QU
 levels(sp_data$pattern) <- c("Complex", "Random", "Regular")
 
 
-effect_plot <- function(data,mixt, free.scales=F){
+effect_plot <- function(data,mixt,y.lab,x.lab,free.scales=F){
   
   ef_colors <- c(
-    "Size-mediated effect" = "#288F00", 
-    "Density-mediated effect"= "#16697A"
+    "Size-mediated effect" = "#16697A", 
+    "Density-mediated effect"= "#288F00"
   )
   
   data.i <- filter(data, mixture==mixt)
@@ -1436,14 +1508,15 @@ effect_plot <- function(data,mixt, free.scales=F){
     scale_fill_manual(values = ef_colors) +
     #facet_wrap(~ fct_relevel(clus_cwmpc1,c("Low CWM PC1", "Medium CWM PC1", "High CWM PC1"))+fct_relevel(treatment, c("Regular", "Random", "Complex")),ncol=3)+
     facet_grid(scales = "free_y",rows=vars(species),cols=vars(fct_relevel(pattern, c("Regular", "Random", "Complex"))))+
-    labs(y = "Net Diversity Effects (ton/ha)", x = "Year",fill="Effect") +
-    theme_light(base_size = 14) +
-    theme(panel.grid.major = element_blank(),   
+    labs(title= mixt, y = y.lab, x =x.lab,fill="Effect") +
+    theme_light(base_size = 12) +
+    theme(panel.grid.major = element_blank(),  
           panel.grid.minor = element_blank(), 
+          plot.title = element_textbox_simple(size = 12, face = "bold", halign = 0.5,fill = "grey70",padding = margin(2, 2, 2, 2),margin = margin(0, 0, 1, 0)),
           legend.title = element_text(size = 12, face = "bold"),
           strip.text.x=element_text(margin= margin(t=0.1,b=0.1,unit="cm"),size = 12,color = "black"),
-          strip.text.y=element_text(margin= margin(r=0.1,l=0.1,unit="cm"),size = 12,color = "black"),
-          axis.title = element_text(size = 14),
+          strip.text.y=element_text(margin= margin(r=0.1,l=0.1,unit="cm"),size = 11,color = "black"),
+          axis.title = element_text(size = 12),
           legend.position = "bottom")
   }
   
@@ -1458,14 +1531,15 @@ effect_plot <- function(data,mixt, free.scales=F){
       scale_fill_manual(values = ef_colors) +
       #facet_wrap(~ fct_relevel(clus_cwmpc1,c("Low CWM PC1", "Medium CWM PC1", "High CWM PC1"))+fct_relevel(treatment, c("Regular", "Random", "Complex")),ncol=3)+
       facet_grid(rows=vars(species),cols=vars(fct_relevel(pattern, c("Regular", "Random", "Complex"))))+
-      labs(y = "Net Diversity Effects (ton/ha)", x = "Year",fill="Effect") +
-      theme_light(base_size = 14) +
-      theme(panel.grid.major = element_blank(),   
-            panel.grid.minor = element_blank(), 
-            legend.title = element_text(size = 12, face = "bold"),
-            strip.text.x=element_text(margin= margin(t=0.1,b=0.1,unit="cm"),size = 12,color = "black"),
-            strip.text.y=element_text(margin= margin(r=0.1,l=0.1,unit="cm"),size = 12,color = "black"),
-            axis.title = element_text(size = 14),
+      labs(title= mixt, y = y.lab, x =x.lab,fill="Effect") +
+    theme_light(base_size = 12) +
+    theme(panel.grid.major = element_blank(),   
+          panel.grid.minor = element_blank(), 
+          plot.title = element_textbox_simple(size = 12, face = "bold", halign = 0.5,fill = "grey70",padding = margin(2, 2, 2, 2),margin = margin(0, 0, 1, 0)),
+          legend.title = element_text(size = 12, face = "bold", hjust = 0.5),
+          strip.text.x=element_text(margin= margin(t=0.1,b=0.1,unit="cm"),size = 12,color = "black"),
+          strip.text.y=element_text(margin= margin(r=0.1,l=0.1,unit="cm"),size = 11,color = "black"),
+            axis.title = element_text(size = 12),
             legend.position = "bottom")
     
   }
@@ -1479,7 +1553,8 @@ effect_plot <- function(data,mixt, free.scales=F){
 #| message: false
 #| warning: false
 
-effect_plot(sp_data,"LALA-QURU", free.scales = T)
+lala_quru <- effect_plot(sp_data,"LALA-QURU",x.lab = "", y.lab = "Net Diversity Effects (ton/ha)", free.scales = T)
+lala_quru
 ```
 
 #### *Larix laricina - Picea glauca*
@@ -1487,8 +1562,8 @@ effect_plot(sp_data,"LALA-QURU", free.scales = T)
 ```{r}
 #| echo: false
 
-effect_plot(sp_data,"LALA-PIGL", free.scales = T)
-
+lala_pigl <- effect_plot(sp_data,"LALA-PIGL",x.lab = "",y.lab = "", free.scales = T)
+lala_pigl
 ```
 
 #### *Acer saccharum - Picea glauca*
@@ -1496,8 +1571,8 @@ effect_plot(sp_data,"LALA-PIGL", free.scales = T)
 ```{r}
 #| echo: false
 
-effect_plot(sp_data,"PIGL-ACSA")
-
+pigl_acsa <- effect_plot(sp_data,"PIGL-ACSA",x.lab = "", y.lab = "Net Diversity Effects (ton/ha)")
+pigl_acsa
 ```
 
 #### *Picea glauca - Quercus rubra*
@@ -1505,8 +1580,8 @@ effect_plot(sp_data,"PIGL-ACSA")
 ```{r}
 #| echo: false
 
-effect_plot(sp_data,"PIGL-QURU")
-
+pigl_quru <- effect_plot(sp_data,"PIGL-QURU",x.lab = "", y.lab = "")
+pigl_quru
 ```
 
 #### *Acer saccharum - Quercus rubra*
@@ -1514,8 +1589,8 @@ effect_plot(sp_data,"PIGL-QURU")
 ```{r}
 #| echo: false
 
-effect_plot(sp_data,"QURU-ACSA")
-
+quru_acsa <- effect_plot(sp_data,"QURU-ACSA",x.lab = "Year", y.lab = "Net Diversity Effects (ton/ha)")
+quru_acsa 
 ```
 
 #### Four-species mixture
@@ -1526,12 +1601,12 @@ effect_plot(sp_data,"QURU-ACSA")
 data_4sp <- filter(sp_data, mixture=="4-Sp")
 
 ef_colors <- c(
-  "Size-mediated effect" = "#288F00", 
-  "Density-mediated effect"= "#16697A"
+  "Density-mediated effect" = "#288F00", 
+  "Size-mediated effect"= "#16697A"
 )
 
 
-ggplot()+
+four_sp<- ggplot()+
   geom_bar(data = data_4sp, aes(x =x_pos, y = EF_mean, fill = effect),stat = "identity",position = "stack", width = 0.4)+
   geom_errorbar(data=data_4sp,aes(x=x_pos, y=EF_mean, ymin=EF_mean-EF_se, ymax = EF_mean+EF_se),size=0.5,width=0.2, position=position_dodge(0.5))+
   geom_hline(yintercept = 0, color = "black", linewidth = 0.5) +  
@@ -1540,15 +1615,39 @@ ggplot()+
   scale_fill_manual(values = ef_colors) +
   #facet_wrap(~ fct_relevel(clus_cwmpc1,c("Low CWM PC1", "Medium CWM PC1", "High CWM PC1"))+fct_relevel(treatment, c("Regular", "Random", "Complex")),ncol=3)+
   facet_grid(scales = "free_y",rows=vars(fct_relevel(species,c("LALA","QURU","PIGL","ACSA"))),cols=vars(fct_relevel(pattern, c("Regular", "Random", "Complex"))))+
-  labs(y = "Net Diversity Effects (ton/ha)", x = "Year",fill="Effect") +
-  theme_light(base_size = 14) +
+  labs(title = "4-Sp", y = "", x = "Year",fill="Effect") +
+  theme_light(base_size = 12) +
   theme(panel.grid.major = element_blank(),   
-        panel.grid.minor = element_blank(), 
-        legend.title = element_text(size = 12, face = "bold"),
+        panel.grid.minor = element_blank(),
+        plot.title = element_textbox_simple(size = 12, face = "bold", halign = 0.5,fill = "grey70",padding = margin(2, 2, 2, 2),margin = margin(0, 0, 1, 0)),
         strip.text.x=element_text(margin= margin(t=0.1,b=0.1,unit="cm"),size = 12,color = "black"),
-        strip.text.y=element_text(margin= margin(r=0.1,l=0.1,unit="cm"),size = 12,color = "black"),
-        axis.title = element_text(size = 14),
+        strip.text.y=element_text(margin= margin(r=0.1,l=0.1,unit="cm"),size = 11,color = "black"),
+        axis.title = element_text(size = 12),
+        axis.text.y = element_text(size=10),
+        legend.title = element_text(size = 12, face = "bold", hjust = 0.5),
         legend.position = "bottom")
+four_sp
+```
+
+#### All mixtures together
+
+```{r}
+#| echo: false
+
+plots <- list(lala_quru, lala_pigl, pigl_acsa, pigl_quru, quru_acsa, four_sp)
+
+plots <- lapply(plots, function(p) {
+  p + theme(plot.margin = margin(t = -3, r = -3, b = -3, l = -3, unit = "pt"))
+})
+
+sps_plot <- ggarrange(plotlist = plots,ncol = 2,nrow = 3,common.legend = TRUE,legend = "bottom")
+
+finsps_plot <- ggdraw(sps_plot) +
+  theme(plot.margin = margin(t = 0.25, r = 0.25, b = 0.25, l = 0.25, unit = "cm"),
+        plot.background = element_rect(fill = "white", color = NA)) 
+
+finsps_plot
+ggsave("test1.tif", width = 20, height = 25, units = "cm", dpi = 300,compression = "lzw")
 ```
 
 ### Effect by species
@@ -1591,8 +1690,8 @@ levels(sp_data2$pattern) <- c("Complex", "Random", "Regular")
 
 
 ef_colors <- c(
-  "Size-mediated effect" = "#288F00", 
-  "Density-mediated effect"= "#16697A"
+  "Density-mediated effect" = "#288F00", 
+  "Size-mediated effect"= "#16697A"
 )
 
     ggplot()+
